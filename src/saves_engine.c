@@ -262,7 +262,9 @@ static void pending_defer(const char *uid, const char *title, int ps5) {
     p->next = g_pending;
     g_pending = p;
     g_sv_pending_count++;
-    ps5_notify("Backup adiado (jogo aberto)", title, true);
+    ps5_notify(tr_lang("Backup adiado (jogo aberto)", "Backup deferred (game active)", "Copia pospuesta (juego activo)",
+                       "Sauvegarde différée (jeu actif)", "Backup verschoben (Spiel aktiv)",
+                       "Backup rinviato (gioco attivo)", "バックアップ延期（ゲーム起動中）", "备份已推迟（游戏运行中）"), title, true);
     log_msg("saves", "deferred %s (game active)", title);
 }
 
@@ -688,8 +690,13 @@ static void run_backup_pass(void) {
     strcpy(g_sv_state, g_sv_paused ? "paused" : "idle");
     if (copied > 0 || failed > 0) {
         g_sv_last_ok = now_epoch_sec();
-        snprintf(g_sv_last_msg, sizeof(g_sv_last_msg), "Salvos: %d | Iguais: %d | Falhas: %d", copied, unchanged, failed);
-        if (copied > 0) ps5_notify("Backup de saves concluído", g_sv_last_msg, false);
+        snprintf(g_sv_last_msg, sizeof(g_sv_last_msg), "%s: %d | %s: %d | %s: %d",
+                 tr_lang("Salvos", "Saved", "Guardados", "Sauvés", "Gesichert", "Salvati", "保存", "已保存"), copied,
+                 tr_lang("Iguais", "Unchanged", "Iguales", "Inchangés", "Unverändert", "Invariati", "変更なし", "未变化"), unchanged,
+                 tr_lang("Falhas", "Failed", "Fallos", "Échecs", "Fehler", "Errori", "失敗", "失败"), failed);
+        if (copied > 0) ps5_notify(tr_lang("Backup de saves concluído", "Save backup complete", "Copia de partidas lista",
+                                           "Sauvegarde terminée", "Spielstand-Backup fertig",
+                                           "Backup salvataggi completato", "セーブバックアップ完了", "存档备份完成"), g_sv_last_msg, false);
     } else if (g_sv_last_ok == 0) {
         g_sv_last_ok = now_epoch_sec();
         snprintf(g_sv_last_msg, sizeof(g_sv_last_msg), "Tudo em dia (%d saves verificados)", unchanged);
@@ -785,7 +792,8 @@ static void run_restore_job(void) {
     char stamp[MAX_PATH_LEN]; snprintf(stamp, sizeof(stamp), "%s/.image_stamp", bdir); unlink(stamp);
     snprintf(msg, sizeof(msg), "Save %s/%s restaurado com sucesso!", title, save);
     ok = true;
-    ps5_notify("Save restaurado!", msg, false);
+    ps5_notify(tr_lang("Save restaurado!", "Save restored!", "¡Partida restaurada!", "Sauvegarde restaurée !",
+                       "Spielstand wiederhergestellt!", "Salvataggio ripristinato!", "セーブ復元完了!", "存档已恢复!"), msg, false);
     log_msg("saves", "%s", msg);
 
 done:

@@ -1163,7 +1163,8 @@ static void fail_item(int id, const char *msg) {
         queue_save_locked();
     }
     pthread_mutex_unlock(&g_mutex);
-    if (nm[0]) ps5_notify("Erro no download", nm, false);
+    if (nm[0]) ps5_notify(tr_lang("Erro no download", "Download error", "Error de descarga", "Erreur de téléchargement",
+                                  "Download-Fehler", "Errore download", "ダウンロードエラー", "下载错误"), nm, false);
     log_msg("dl", "#%d ERROR: %s", id, msg);
 }
 
@@ -1263,7 +1264,8 @@ static void run_single_stream(int id, const char *url, const char *referer, bool
     }
     pthread_mutex_unlock(&g_mutex);
     if (done_ok) {
-        ps5_notify("Download concluído", name, false);
+        ps5_notify(tr_lang("Download concluído", "Download complete", "Descarga completada", "Téléchargement terminé",
+                           "Download abgeschlossen", "Download completato", "ダウンロード完了", "下载完成"), name, false);
         log_msg("dl", "#%d DONE (single) -> %s", id, final_path);
         maybe_auto_install(final_path, auto_inst, del_after);
     }
@@ -1363,7 +1365,8 @@ static void run_download(int id) {
             g_items[idx].state = DL_STATE_DOWNLOADING; queue_save_locked();
         }
         pthread_mutex_unlock(&g_mutex);
-        ps5_notify("Baixando", name, true);
+        ps5_notify(tr_lang("Baixando", "Downloading", "Descargando", "Téléchargement",
+                           "Lädt herunter", "Download in corso", "ダウンロード中", "正在下载"), name, true);
         run_single_stream(id, final_url[0] ? final_url : url, referer, insecure,
                           total_size, part_path, final_path, dir, name, auto_inst, del_after);
         return;
@@ -1419,7 +1422,8 @@ static void run_download(int id) {
         d->active_conns = target; d->state = DL_STATE_DOWNLOADING; queue_save_locked();
     }
     pthread_mutex_unlock(&g_mutex);
-    ps5_notify("Baixando", name, true);
+    ps5_notify(tr_lang("Baixando", "Downloading", "Descargando", "Téléchargement",
+                       "Lädt herunter", "Download in corso", "ダウンロード中", "正在下载"), name, true);
     log_msg("dl", "#%d START %d conn(s) (%lld chunks x 2 MB) -> %s", id, target, (long long)total_chunks, final_path);
 
     pthread_t ths[MAX_CONNS]; int spawned = 0; ctx->running = target;
@@ -1509,7 +1513,8 @@ static void run_download(int id) {
     free(ctx);
 
     if (done_ok) {
-        ps5_notify("Download concluído", name, false);
+        ps5_notify(tr_lang("Download concluído", "Download complete", "Descarga completada", "Téléchargement terminé",
+                           "Download abgeschlossen", "Download completato", "ダウンロード完了", "下载完成"), name, false);
         log_msg("dl", "#%d DONE -> %s (%lld bytes)", id, final_path, (long long)final_disk);
         maybe_auto_install(final_path, auto_inst, del_after);
     }

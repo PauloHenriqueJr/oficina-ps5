@@ -402,6 +402,19 @@ static bool ensure_notification_icon(void) {
     return false;
 }
 
+const char *tr_lang(const char *pt, const char *en, const char *es, const char *fr,
+                    const char *de, const char *it, const char *ja, const char *zh) {
+    const char *l = g_settings.lang;
+    if (!l || !l[0] || strncmp(l, "pt", 2) == 0) return pt;
+    if (strncmp(l, "es", 2) == 0) return es ? es : en;
+    if (strncmp(l, "fr", 2) == 0) return fr ? fr : en;
+    if (strncmp(l, "de", 2) == 0) return de ? de : en;
+    if (strncmp(l, "it", 2) == 0) return it ? it : en;
+    if (strncmp(l, "ja", 2) == 0) return ja ? ja : en;
+    if (strncmp(l, "zh", 2) == 0) return zh ? zh : en;
+    return en ? en : pt;
+}
+
 void ps5_notify(const char *title, const char *body, bool is_progress) {
     if (!g_settings.notify_toast) return;
     if (is_progress && g_settings.quiet_notifications) return;

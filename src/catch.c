@@ -326,7 +326,16 @@ static void *catch_worker(void *arg) {
         g_reading_old = 0;
         log_msg("catch", "pre-open snapshot: %d old link(s), %.1f MB", g_old_count, (double)g_scan_bytes / (1024.0 * 1024.0));
     }
-    ps5_notify("Clique em Download", "Abrindo navegador para capturar o link direto...", true);
+    ps5_notify(tr_lang("Clique em Download", "Click Download", "Pulsa Descargar", "Cliquez sur Télécharger",
+                       "Auf Download klicken", "Premi Download", "ダウンロードを選択", "点击下载"),
+               tr_lang("Abrindo navegador para capturar o link direto...",
+                       "Opening browser to capture direct link...",
+                       "Abriendo navegador para capturar el enlace...",
+                       "Ouverture du navigateur pour capturer le lien...",
+                       "Browser wird zum Erfassen geöffnet...",
+                       "Apertura browser per catturare il link...",
+                       "直接リンクを取得するためブラウザを開いています...",
+                       "正在打开浏览器以捕获直链..."), true);
     ps5_open_browser_url(g_catch_page);
 
     if (nproc == 0) {
@@ -379,7 +388,16 @@ static void *catch_worker(void *arg) {
                     strcpy(g_catch_status, "added"); g_catch_active = 0;
                     pthread_mutex_unlock(&g_catch_mtx);
                     dl_replace_url(g_catch_dl_id, g_cands[c].url);
-                    ps5_notify("Link capturado!", "Voltando ao painel e iniciando download...", false);
+                    ps5_notify(tr_lang("Link capturado!", "Link captured!", "¡Enlace capturado!", "Lien capturé !",
+                                       "Link erfasst!", "Link catturato!", "リンク取得!", "已捕获链接!"),
+                               tr_lang("Voltando ao painel e iniciando download...",
+                                       "Returning to panel and starting download...",
+                                       "Volviendo al panel e iniciando descarga...",
+                                       "Retour au panneau et téléchargement...",
+                                       "Zurück zum Panel, Download startet...",
+                                       "Ritorno al pannello e avvio download...",
+                                       "パネルに戻りダウンロードを開始します...",
+                                       "正在返回面板并开始下载..."), false);
                     char panel[128]; snprintf(panel, sizeof(panel), "http://127.0.0.1:%d/", OFICINA_PORT);
                     ps5_open_browser_url(panel);
                     found = true; break;

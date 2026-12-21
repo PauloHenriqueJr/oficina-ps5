@@ -229,6 +229,16 @@
       </div>
     </div>
     <div class="head-right">
+      <select id="topLang" aria-label="Idioma" onchange="quickSetLang(this.value)" style="width:auto;padding:7px 11px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(14,22,40,.9);border:1px solid rgba(110,160,255,.22);color:#d5e2f7;">
+        <option value="pt-BR">PT-BR</option>
+        <option value="en">EN</option>
+        <option value="es">ES</option>
+        <option value="fr">FR</option>
+        <option value="de">DE</option>
+        <option value="it">IT</option>
+        <option value="ja">JA</option>
+        <option value="zh-CN">ZH</option>
+      </select>
       <button class="btn sec sm" onclick="copyPanelUrl()" id="btnCopy">Copiar link</button>
       <div class="pill"><span class="dot" id="connDot"></span><span id="connText">Conectando...</span></div>
     </div>
@@ -272,12 +282,12 @@
     </div>
     <div class="storage-grid" id="storageGrid"></div>
     <div class="card">
-      <div class="card-title">A&ccedil;&otilde;es r&aacute;pidas</div>
+      <div class="card-title" data-i18n="quick_actions">A&ccedil;&otilde;es r&aacute;pidas</div>
       <div class="btns" style="margin-top:0;">
-        <button class="btn sm" onclick="showTab('downloads')">Novo download</button>
-        <button class="btn ok sm" onclick="savesNow()">Backup de saves agora</button>
-        <button class="btn sec sm" id="homePauseSv" onclick="toggleSavesPause()">Pausar saves</button>
-        <button class="btn sec sm" onclick="showTab('files')">Instalar PKG / Arquivos</button>
+        <button class="btn sm" onclick="showTab('downloads')" data-i18n="new_dl">Novo download</button>
+        <button class="btn ok sm" onclick="savesNow()" data-i18n="backup_now_lg">Backup de saves agora</button>
+        <button class="btn sec sm" id="homePauseSv" onclick="toggleSavesPause()" data-i18n="pause_saves">Pausar saves</button>
+        <button class="btn sec sm" onclick="showTab('files')" data-i18n="install_files">Instalar PKG / Arquivos</button>
       </div>
     </div>
   </section>
@@ -323,8 +333,8 @@
         <label class="chk"><input type="checkbox" id="dlDelAfter"> Apagar .pkg ap&oacute;s instalar</label>
       </div>
       <div class="actions-row">
-        <span class="sub">Escrita sequencial em blocos de 2 MB (seguro para SSD interno e USB/exFAT).</span>
-        <button class="btn" onclick="addDownload(false)">Adicionar &agrave; fila</button>
+        <span class="sub" data-i18n="dl_hint">Escrita sequencial em blocos de 2 MB (seguro para SSD interno e USB/exFAT).</span>
+        <button class="btn" onclick="addDownload(false)" data-i18n="add_queue">Adicionar &agrave; fila</button>
       </div>
       <div id="debridFallback" class="err-banner hide"></div>
     </div>
@@ -339,10 +349,10 @@
   <section id="tab-saves" class="hide">
     <div class="card">
       <div class="card-title">
-        <span>Backup autom&aacute;tico de saves (PS4 &amp; PS5)</span>
+        <span data-i18n="saves_title">Backup autom&aacute;tico de saves (PS4 &amp; PS5)</span>
         <div class="btns" style="margin-top:0;">
-          <button class="btn ok sm" onclick="savesNow()">Backup agora</button>
-          <button class="btn warn sm" id="btnToggleSv" onclick="toggleSavesPause()">Pausar</button>
+          <button class="btn ok sm" onclick="savesNow()" data-i18n="backup_now">Backup agora</button>
+          <button class="btn warn sm" id="btnToggleSv" onclick="toggleSavesPause()" data-i18n="pause">Pausar</button>
         </div>
       </div>
       <div class="sub" id="savesSummary">Carregando...</div>
@@ -371,17 +381,17 @@
     <div class="card">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <input id="browseDir" type="text" value="/data" style="flex:1;min-width:180px;" onkeydown="if(event.keyCode===13)loadFiles()">
-        <button class="btn sec sm" onclick="loadFiles()">Abrir</button>
-        <button class="btn sec sm" onclick="browseUp()">Subir</button>
-        <button class="btn sec sm" onclick="loadFiles()">Atualizar</button>
+        <button class="btn sec sm" onclick="loadFiles()" data-i18n="open">Abrir</button>
+        <button class="btn sec sm" onclick="browseUp()" data-i18n="up">Subir</button>
+        <button class="btn sec sm" onclick="loadFiles()" data-i18n="refresh">Atualizar</button>
       </div>
       <div class="chips" id="chips-files" style="margin-top:10px;"></div>
       <div class="crumbs" id="fileCrumbs"></div>
       <div class="file-meta-bar">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:1;min-width:200px;">
-          <input id="fileFilter" type="text" placeholder="Filtrar nesta pasta..." style="max-width:260px;padding:7px 11px;font-size:12px;" oninput="renderFiles()">
-          <span class="chip" id="chipPkgOnly" onclick="togglePkgOnly()">S&oacute; .pkg</span>
-          <label class="chk" style="margin:0;font-size:12px;"><input type="checkbox" id="fileDelAfter"> Apagar .pkg ap&oacute;s instalar</label>
+          <input id="fileFilter" type="text" data-i18n-ph="filter_folder" placeholder="Filtrar nesta pasta..." style="max-width:260px;padding:7px 11px;font-size:12px;" oninput="renderFiles()">
+          <span class="chip" id="chipPkgOnly" onclick="togglePkgOnly()" data-i18n="pkg_only">S&oacute; .pkg</span>
+          <label class="chk" style="margin:0;font-size:12px;"><input type="checkbox" id="fileDelAfter"> <span data-i18n="del_after">Apagar .pkg ap&oacute;s instalar</span></label>
         </div>
         <span id="fileCount"></span>
       </div>
@@ -393,17 +403,17 @@
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
         <div class="chips" style="margin-top:0;">
-          <span class="chip active" id="lf-all" onclick="setLogFilter('all')">Todos</span>
-          <span class="chip" id="lf-errors" onclick="setLogFilter('errors')">Erros</span>
-          <span class="chip" id="lf-dl" onclick="setLogFilter('dl')">Downloads</span>
-          <span class="chip" id="lf-saves" onclick="setLogFilter('saves')">Saves</span>
+          <span class="chip active" id="lf-all" onclick="setLogFilter('all')" data-i18n="all">Todos</span>
+          <span class="chip" id="lf-errors" onclick="setLogFilter('errors')" data-i18n="errors">Erros</span>
+          <span class="chip" id="lf-dl" onclick="setLogFilter('dl')" data-i18n="dl">Downloads</span>
+          <span class="chip" id="lf-saves" onclick="setLogFilter('saves')" data-i18n="sv">Saves</span>
           <span class="chip" id="lf-pkg" onclick="setLogFilter('pkg')">PKG</span>
         </div>
         <div class="btns" style="margin-top:0;">
-          <button class="btn sec sm" onclick="loadLogs()">Atualizar</button>
-          <button class="btn sec sm" onclick="copyLogs()">Copiar</button>
-          <button class="btn sec sm" onclick="downloadLogs()">Baixar .txt</button>
-          <button class="btn err sm" onclick="clearLogs()">Limpar</button>
+          <button class="btn sec sm" onclick="loadLogs()" data-i18n="refresh">Atualizar</button>
+          <button class="btn sec sm" onclick="copyLogs()" data-i18n="copy_short">Copiar</button>
+          <button class="btn sec sm" onclick="downloadLogs()" data-i18n="dl_txt">Baixar .txt</button>
+          <button class="btn err sm" onclick="clearLogs()" data-i18n="clear">Limpar</button>
         </div>
       </div>
       <pre class="logs" id="logsBox">Carregando...</pre>
@@ -452,10 +462,10 @@
       </div>
       <div class="actions-row">
         <div class="btns" style="margin-top:0;">
-          <button class="btn sec sm" onclick="reinstallTile()">Reinstalar atalho em M&iacute;dia</button>
-          <button class="btn err sm" onclick="shutdownApp()">Encerrar Oficina</button>
+          <button class="btn sec sm" onclick="reinstallTile()" data-i18n="reinstall_tile">Reinstalar atalho em M&iacute;dia</button>
+          <button class="btn err sm" onclick="shutdownApp()" data-i18n="shutdown">Encerrar Oficina</button>
         </div>
-        <button class="btn" onclick="saveSettings()">Salvar ajustes</button>
+        <button class="btn" onclick="saveSettings()" data-i18n="save_settings">Salvar ajustes</button>
       </div>
     </div>
 
@@ -590,15 +600,16 @@ var QREnc = (function () {
 })();
 
 var I18N = {
-  'pt-BR': { home:'In\u00edcio', dl:'Downloads', sv:'Saves', files:'Arquivos', logs:'Logs', set:'Ajustes', qr:'Abrir no celular', copy:'Copiar link' },
-  'en':    { home:'Home', dl:'Downloads', sv:'Saves', files:'Files', logs:'Logs', set:'Settings', qr:'Open on phone', copy:'Copy link' },
-  'es':    { home:'Inicio', dl:'Descargas', sv:'Partidas', files:'Archivos', logs:'Logs', set:'Ajustes', qr:'Abrir en m\u00f3vil', copy:'Copiar enlace' },
-  'fr':    { home:'Accueil', dl:'T\u00e9l\u00e9charg.', sv:'Sauvegardes', files:'Fichiers', logs:'Journaux', set:'R\u00e9glages', qr:'Ouvrir sur mobile', copy:'Copier lien' },
-  'de':    { home:'Start', dl:'Downloads', sv:'Spielst\u00e4nde', files:'Dateien', logs:'Logs', set:'Optionen', qr:'Auf Handy \u00f6ffnen', copy:'Link kopieren' },
-  'it':    { home:'Home', dl:'Download', sv:'Salvataggi', files:'File', logs:'Log', set:'Impostazioni', qr:'Apri su telefono', copy:'Copia link' },
-  'ja':    { home:'\u30db\u30fc\u30e0', dl:'\u30c0\u30a6\u30f3\u30ed\u30fc\u30c9', sv:'\u30bb\u30fc\u30d6', files:'\u30d5\u30a1\u30a4\u30eb', logs:'\u30ed\u30b0', set:'\u8a2d\u5b9a', qr:'\u30b9\u30de\u30db\u3067\u958b\u304f', copy:'URL\u30b3\u30d4\u30fc' },
-  'zh-CN': { home:'\u9996\u9875', dl:'\u4e0b\u8f7d', sv:'\u5b58\u6863', files:'\u6587\u4ef6', logs:'\u65e5\u5fd7', set:'\u8bbe\u7f6e', qr:'\u624b\u673a\u6253\u5f00', copy:'\u590d\u5236\u94fe\u63a5' }
+  'pt-BR': { home:'In\u00edcio', dl:'Downloads', sv:'Saves', files:'Arquivos', logs:'Logs', set:'Ajustes', qr:'Abrir no celular', copy:'Copiar link', sub:'Downloads \u2022 FPKG \u2022 Saves PS4/PS5 \u2022 Arquivos', quick_actions:'A\u00e7\u00f5es r\u00e1pidas', new_dl:'Novo download', backup_now_lg:'Backup de saves agora', backup_now:'Backup agora', pause_saves:'Pausar saves', resume_saves:'Retomar saves', pause:'Pausar', resume:'Retomar', install_files:'Instalar PKG / Arquivos', dl_hint:'Escrita sequencial em blocos de 2 MB (seguro para SSD interno e USB/exFAT).', add_queue:'Adicionar \u00e0 fila', saves_title:'Backup autom\u00e1tico de saves (PS4 & PS5)', open:'Abrir', up:'Subir', refresh:'Atualizar', filter_folder:'Filtrar nesta pasta...', pkg_only:'S\u00f3 .pkg', del_after:'Apagar .pkg ap\u00f3s instalar', all:'Todos', errors:'Erros', copy_short:'Copiar', dl_txt:'Baixar .txt', clear:'Limpar', reinstall_tile:'Reinstalar atalho em M\u00eddia', shutdown:'Encerrar Oficina', save_settings:'Salvar ajustes', ready:'Pronto', saving:'Salvando...', paused:'Pausado', protected:'Protegido', no_usb:'Sem USB', in_queue:'na fila', sv_lbl:'Backup de Saves', pkg_lbl:'Instalador FPKG', qr_sub:'Escaneie com a c\u00e2mera', saved_toast:'Ajustes salvos!' },
+  'en':    { home:'Home', dl:'Downloads', sv:'Saves', files:'Files', logs:'Logs', set:'Settings', qr:'Open on phone', copy:'Copy link', sub:'Downloads \u2022 FPKG \u2022 PS4/PS5 Saves \u2022 Files', quick_actions:'Quick actions', new_dl:'New download', backup_now_lg:'Back up saves now', backup_now:'Back up now', pause_saves:'Pause saves', resume_saves:'Resume saves', pause:'Pause', resume:'Resume', install_files:'Install PKG / Files', dl_hint:'Sequential 2 MB sliding-window writes (safe for internal SSD and USB/exFAT).', add_queue:'Add to queue', saves_title:'Automatic save backup (PS4 & PS5)', open:'Open', up:'Up', refresh:'Refresh', filter_folder:'Filter this folder...', pkg_only:'.pkg only', del_after:'Delete .pkg after install', all:'All', errors:'Errors', copy_short:'Copy', dl_txt:'Download .txt', clear:'Clear', reinstall_tile:'Reinstall Media shortcut', shutdown:'Stop Oficina', save_settings:'Save settings', ready:'Ready', saving:'Backing up...', paused:'Paused', protected:'Protected', no_usb:'No USB', in_queue:'in queue', sv_lbl:'Save Backup', pkg_lbl:'FPKG Installer', qr_sub:'Scan with camera', saved_toast:'Settings saved!' },
+  'es':    { home:'Inicio', dl:'Descargas', sv:'Partidas', files:'Archivos', logs:'Logs', set:'Ajustes', qr:'Abrir en m\u00f3vil', copy:'Copiar enlace', sub:'Descargas \u2022 FPKG \u2022 Partidas PS4/PS5 \u2022 Archivos', quick_actions:'Acciones r\u00e1pidas', new_dl:'Nueva descarga', backup_now_lg:'Guardar partidas ahora', backup_now:'Guardar ahora', pause_saves:'Pausar copias', resume_saves:'Reanudar copias', pause:'Pausar', resume:'Reanudar', install_files:'Instalar PKG / Archivos', dl_hint:'Escritura secuencial en bloques de 2 MB (seguro para SSD interno y USB/exFAT).', add_queue:'A\u00f1adir a la cola', saves_title:'Copia autom\u00e1tica de partidas (PS4 & PS5)', open:'Abrir', up:'Subir', refresh:'Actualizar', filter_folder:'Filtrar esta carpeta...', pkg_only:'Solo .pkg', del_after:'Borrar .pkg tras instalar', all:'Todos', errors:'Errores', copy_short:'Copiar', dl_txt:'Descargar .txt', clear:'Limpiar', reinstall_tile:'Reinstalar acceso en Multimedia', shutdown:'Cerrar Oficina', save_settings:'Guardar ajustes', ready:'Listo', saving:'Guardando...', paused:'En pausa', protected:'Protegido', no_usb:'Sin USB', in_queue:'en cola', sv_lbl:'Copia de partidas', pkg_lbl:'Instalador FPKG', qr_sub:'Escanea con la c\u00e1mara', saved_toast:'\u00a1Ajustes guardados!' },
+  'fr':    { home:'Accueil', dl:'T\u00e9l\u00e9charg.', sv:'Sauvegardes', files:'Fichiers', logs:'Journaux', set:'R\u00e9glages', qr:'Ouvrir sur mobile', copy:'Copier lien', sub:'T\u00e9l\u00e9charg. \u2022 FPKG \u2022 Sauvegardes PS4/PS5 \u2022 Fichiers', quick_actions:'Actions rapides', new_dl:'Nouveau t\u00e9l\u00e9ch.', backup_now_lg:'Sauvegarder maintenant', backup_now:'Sauvegarder', pause_saves:'Mettre en pause', resume_saves:'Reprendre', pause:'Pause', resume:'Reprendre', install_files:'Installer PKG / Fichiers', dl_hint:'\u00c9criture s\u00e9quentielle par blocs de 2 Mo (s\u00fbr pour SSD interne et USB/exFAT).', add_queue:'Ajouter \u00e0 la file', saves_title:'Sauvegarde auto (PS4 & PS5)', open:'Ouvrir', up:'Monter', refresh:'Actualiser', filter_folder:'Filtrer ce dossier...', pkg_only:'.pkg seul.', del_after:'Supprimer .pkg apr\u00e8s install', all:'Tous', errors:'Erreurs', copy_short:'Copier', dl_txt:'T\u00e9l\u00e9ch. .txt', clear:'Effacer', reinstall_tile:'R\u00e9installer raccourci Multim\u00e9dia', shutdown:'Arr\u00eater Oficina', save_settings:'Enregistrer', ready:'Pr\u00eat', saving:'Sauvegarde...', paused:'En pause', protected:'Prot\u00e9g\u00e9', no_usb:'Sans USB', in_queue:'en file', sv_lbl:'Sauvegardes', pkg_lbl:'Installateur FPKG', qr_sub:'Scannez avec la cam\u00e9ra', saved_toast:'R\u00e9glages enregistr\u00e9s !' },
+  'de':    { home:'Start', dl:'Downloads', sv:'Spielst\u00e4nde', files:'Dateien', logs:'Logs', set:'Optionen', qr:'Auf Handy \u00f6ffnen', copy:'Link kopieren', sub:'Downloads \u2022 FPKG \u2022 PS4/PS5 Saves \u2022 Dateien', quick_actions:'Schnellaktionen', new_dl:'Neuer Download', backup_now_lg:'Jetzt sichern', backup_now:'Jetzt sichern', pause_saves:'Backup pausieren', resume_saves:'Backup fortsetzen', pause:'Pausieren', resume:'Fortsetzen', install_files:'PKG installieren / Dateien', dl_hint:'Sequentielles Schreiben in 2-MB-Bl\u00f6cken (sicher f\u00fcr SSD & USB/exFAT).', add_queue:'Zur Warteschlange', saves_title:'Automatisches Save-Backup (PS4 & PS5)', open:'\u00d6ffnen', up:'Hoch', refresh:'Aktualisieren', filter_folder:'Ordner filtern...', pkg_only:'Nur .pkg', del_after:'.pkg nach Installation l\u00f6schen', all:'Alle', errors:'Fehler', copy_short:'Kopieren', dl_txt:'.txt laden', clear:'Leeren', reinstall_tile:'Medien-Verkn\u00fcpfung erneuern', shutdown:'Oficina beenden', save_settings:'Speichern', ready:'Bereit', saving:'Sichert...', paused:'Pausiert', protected:'Gesch\u00fctzt', no_usb:'Kein USB', in_queue:'in Reihe', sv_lbl:'Save-Backup', pkg_lbl:'FPKG-Installer', qr_sub:'Mit Kamera scannen', saved_toast:'Gespeichert!' },
+  'it':    { home:'Home', dl:'Download', sv:'Salvataggi', files:'File', logs:'Log', set:'Impostazioni', qr:'Apri su telefono', copy:'Copia link', sub:'Download \u2022 FPKG \u2022 Salvataggi PS4/PS5 \u2022 File', quick_actions:'Azioni rapide', new_dl:'Nuovo download', backup_now_lg:'Salva backup ora', backup_now:'Backup ora', pause_saves:'Pausa backup', resume_saves:'Riprendi backup', pause:'Pausa', resume:'Riprendi', install_files:'Installa PKG / File', dl_hint:'Scrittura sequenziale in blocchi da 2 MB (sicuro per SSD e USB/exFAT).', add_queue:'Aggiungi in coda', saves_title:'Backup automatico salvataggi (PS4 & PS5)', open:'Apri', up:'Su', refresh:'Aggiorna', filter_folder:'Filtra cartella...', pkg_only:'Solo .pkg', del_after:'Elimina .pkg dopo install', all:'Tutti', errors:'Errori', copy_short:'Copia', dl_txt:'Scarica .txt', clear:'Pulisci', reinstall_tile:'Reinstalla collegamento Media', shutdown:'Chiudi Oficina', save_settings:'Salva', ready:'Pronto', saving:'Salvataggio...', paused:'In pausa', protected:'Protetto', no_usb:'Nessun USB', in_queue:'in coda', sv_lbl:'Backup salvataggi', pkg_lbl:'Installer FPKG', qr_sub:'Scansiona con la fotocamera', saved_toast:'Impostazioni salvate!' },
+  'ja':    { home:'\u30db\u30fc\u30e0', dl:'\u30c0\u30a6\u30f3\u30ed\u30fc\u30c9', sv:'\u30bb\u30fc\u30d6', files:'\u30d5\u30a1\u30a4\u30eb', logs:'\u30ed\u30b0', set:'\u8a2d\u5b9a', qr:'\u30b9\u30de\u30db\u3067\u958b\u304f', copy:'URL\u30b3\u30d4\u30fc', sub:'\u30c0\u30a6\u30f3\u30ed\u30fc\u30c9 \u2022 FPKG \u2022 PS4/PS5 \u30bb\u30fc\u30d6 \u2022 \u30d5\u30a1\u30a4\u30eb', quick_actions:'\u30af\u30a4\u30c3\u30af\u64cd\u4f5c', new_dl:'\u65b0\u898f\u30c0\u30a6\u30f3\u30ed\u30fc\u30c9', backup_now_lg:'\u4eca\u3059\u3050\u30d0\u30c3\u30af\u30a2\u30c3\u30d7', backup_now:'\u4eca\u3059\u3050\u4fdd\u5b58', pause_saves:'\u30d0\u30c3\u30af\u30a2\u30c3\u30d7\u505c\u6b62', resume_saves:'\u30d0\u30c3\u30af\u30a2\u30c3\u30d7\u518d\u958b', pause:'\u4e00\u6642\u505c\u6b62', resume:'\u518d\u958b', install_files:'PKG \u30a4\u30f3\u30b9\u30c8\u30fc\u30eb / \u30d5\u30a1\u30a4\u30eb', dl_hint:'2 MB \u30b7\u30fc\u30b1\u30f3\u30b7\u30e3\u30eb\u66f8\u8fbc\uff08\u5185\u8535SSD\u30fbUSB/exFAT\u5b89\u5168\uff09', add_queue:'\u30ad\u30e5\u30fc\u306b\u8ffd\u52a0', saves_title:'\u81ea\u52d5\u30bb\u30fc\u30d6\u30d0\u30c3\u30af\u30a2\u30c3\u30d7 (PS4 & PS5)', open:'\u958b\u304f', up:'\u4e0a\u3078', refresh:'\u66f4\u65b0', filter_folder:'\u30d5\u30a9\u30eb\u30c0\u5185\u691c\u7d22...', pkg_only:'.pkg \u306e\u307f', del_after:'\u30a4\u30f3\u30b9\u30c8\u30fc\u30eb\u5f8c\u306b .pkg \u524a\u9664', all:'\u3059\u3079\u3066', errors:'\u30a8\u30e9\u30fc', copy_short:'\u30b3\u30d4\u30fc', dl_txt:'.txt \u4fdd\u5b58', clear:'\u30af\u30ea\u30a2', reinstall_tile:'\u30e1\u30c7\u30a3\u30a2\u30b7\u30e7\u30fc\u30c8\u30ab\u30c3\u30c8\u518d\u4f5c\u6210', shutdown:'Oficina \u7d42\u4e86', save_settings:'\u8a2d\u5b9a\u3092\u4fdd\u5b58', ready:'\u6e96\u5099\u5b8c\u4e86', saving:'\u4fdd\u5b58\u4e2d...', paused:'\u4e00\u6642\u505c\u6b62', protected:'\u4fdd\u8b77\u4e2d', no_usb:'USB\u306a\u3057', in_queue:'\u4ef6\u5f85\u6a5f', sv_lbl:'\u30bb\u30fc\u30d6\u30d0\u30c3\u30af\u30a2\u30c3\u30d7', pkg_lbl:'FPKG \u30a4\u30f3\u30b9\u30c8\u30fc\u30e9\u30fc', qr_sub:'\u30ab\u30e1\u30e9\u3067\u8aad\u53d6', saved_toast:'\u8a2d\u5b9a\u3092\u4fdd\u5b58\u3057\u307e\u3057\u305f' },
+  'zh-CN': { home:'\u9996\u9875', dl:'\u4e0b\u8f7d', sv:'\u5b58\u6863', files:'\u6587\u4ef6', logs:'\u65e5\u5fd7', set:'\u8bbe\u7f6e', qr:'\u624b\u673a\u6253\u5f00', copy:'\u590d\u5236\u94fe\u63a5', sub:'\u4e0b\u8f7d \u2022 FPKG \u2022 PS4/PS5 \u5b58\u6863 \u2022 \u6587\u4ef6', quick_actions:'\u5feb\u6377\u64cd\u4f5c', new_dl:'\u65b0\u5efa\u4e0b\u8f7d', backup_now_lg:'\u7acb\u5373\u5907\u4efd\u5b58\u6863', backup_now:'\u7acb\u5373\u5907\u4efd', pause_saves:'\u6682\u505c\u5907\u4efd', resume_saves:'\u6062\u590d\u5907\u4efd', pause:'\u6682\u505c', resume:'\u6062\u590d', install_files:'\u5b89\u88c5 PKG / \u6587\u4ef6', dl_hint:'2 MB \u987a\u5e8f\u5199\u5165\uff08\u5185\u7f6e SSD \u4e0e USB/exFAT \u5b89\u5168\u53ef\u9760\uff09', add_queue:'\u52a0\u5165\u961f\u5217', saves_title:'\u81ea\u52a8\u5b58\u6863\u5907\u4efd (PS4 & PS5)', open:'\u6253\u5f00', up:'\u4e0a\u4e00\u7ea7', refresh:'\u5237\u65b0', filter_folder:'\u7b5b\u9009\u5f53\u524d\u6587\u4ef6\u5939...', pkg_only:'\u4ec5 .pkg', del_after:'\u5b89\u88c5\u540e\u5220\u9664 .pkg', all:'\u5168\u90e8', errors:'\u9519\u8bef', copy_short:'\u590d\u5236', dl_txt:'\u4e0b\u8f7d .txt', clear:'\u6e05\u7a7a', reinstall_tile:'\u91cd\u88c5\u5a92\u4f53\u5feb\u6377\u65b9\u5f0f', shutdown:'\u9000\u51fa Oficina', save_settings:'\u4fdd\u5b58\u8bbe\u7f6e', ready:'\u5c31\u7eea', saving:'\u5907\u4efd\u4e2d...', paused:'\u5df2\u6682\u505c', protected:'\u5df2\u4fdd\u62a4', no_usb:'\u65e0 USB', in_queue:'\u6392\u961f\u4e2d', sv_lbl:'\u5b58\u6863\u5907\u4efd', pkg_lbl:'FPKG \u5b89\u88c5\u5668', qr_sub:'\u4f7f\u7528\u76f8\u673a\u626b\u7801', saved_toast:'\u8bbe\u7f6e\u5df2\u4fdd\u5b58\uff01' }
 };
+function tr(k) { var c = ($('setLang') && $('setLang').value) || 'pt-BR'; var t = I18N[c] || I18N['pt-BR']; return t[k] || I18N['pt-BR'][k] || k; }
 
 var STATE_LBL = { queued:'Na fila', probing:'Conectando', downloading:'Baixando', paused:'Pausado', done:'Conclu\u00eddo', error:'Erro', cancelled:'Cancelado', installing:'Instalando' };
 var settingsLoaded = false, currentPanelUrl = '', lastQrUrl = '', lastStorage = [], allSaves = [], svFilter = 'all', logFilter = 'all', lastSavesPaused = false;
@@ -630,11 +641,44 @@ function httpReq(method, url, body, cb) {
 
 function applyLang() {
   var code = $('setLang').value || 'pt-BR';
+  if ($('topLang')) $('topLang').value = code;
   var t = I18N[code] || I18N['pt-BR'];
   $('tbtn-home').textContent = t.home; $('tbtn-downloads').textContent = t.dl;
   $('tbtn-saves').textContent = t.sv; $('tbtn-files').textContent = t.files;
   $('tbtn-logs').textContent = t.logs; $('tbtn-settings').textContent = t.set;
   $('qrTitle').textContent = t.qr; $('btnCopy').textContent = t.copy;
+  if ($('subTitle')) $('subTitle').textContent = t.sub;
+  if ($('kpiDlLbl')) $('kpiDlLbl').textContent = t.dl;
+  if ($('kpiSvLbl')) $('kpiSvLbl').textContent = t.sv_lbl;
+  if ($('kpiPkgLbl')) $('kpiPkgLbl').textContent = t.pkg_lbl;
+  var els = document.querySelectorAll('[data-i18n]');
+  for (var i = 0; i < els.length; i++) {
+    var k = els[i].getAttribute('data-i18n');
+    if (t[k]) els[i].textContent = t[k];
+  }
+  var phs = document.querySelectorAll('[data-i18n-ph]');
+  for (var j = 0; j < phs.length; j++) {
+    var pk = phs[j].getAttribute('data-i18n-ph');
+    if (t[pk]) phs[j].placeholder = t[pk];
+  }
+  if ($('homePauseSv')) $('homePauseSv').textContent = lastSavesPaused ? t.resume_saves : t.pause_saves;
+  if ($('btnToggleSv')) $('btnToggleSv').textContent = lastSavesPaused ? t.resume : t.pause;
+  if (document.documentElement) document.documentElement.lang = code;
+}
+function quickSetLang(code) {
+  if ($('setLang')) $('setLang').value = code;
+  applyLang();
+  var p = {
+    lang: code, default_dir: ($('setDir') && $('setDir').value) || '/data/downloads',
+    default_conns_internal: parseInt(($('setConnsInt') && $('setConnsInt').value) || '16', 10) || 16,
+    default_conns_usb: parseInt(($('setConnsUsb') && $('setConnsUsb').value) || '16', 10) || 16,
+    default_insecure: $('setInsecure') ? $('setInsecure').checked : true,
+    auto_resume_on_start: $('setAutoResume') ? $('setAutoResume').checked : false,
+    notify_toast: $('setNotify') ? $('setNotify').checked : true,
+    quiet_notifications: $('setQuiet') ? $('setQuiet').checked : false,
+    prioritize_saves_usb: $('setPrioritize') ? $('setPrioritize').checked : true
+  };
+  httpReq('POST', '/api/settings', p, function () { showToast(tr('saved_toast'), 'ok'); poll(); });
 }
 
 function showTab(tab) {
@@ -716,15 +760,15 @@ function renderHomeKpis(d) {
     $('kpiDlVal').textContent = fmtSpeed(active.speed_bps) + ' (' + pct + '%)';
     $('kpiDlSub').textContent = active.active_conns + ' conn \u2022 ' + active.name.slice(0, 32);
   } else {
-    $('kpiDlVal').textContent = 'Pronto';
-    $('kpiDlSub').textContent = dls.length + ' na fila';
+    $('kpiDlVal').textContent = tr('ready');
+    $('kpiDlSub').textContent = dls.length + ' ' + tr('in_queue');
   }
   var sv = d.saves || {};
-  $('kpiSvVal').textContent = sv.paused ? 'Pausado' : (sv.state === 'running' ? 'Salvando...' : (sv.usb_root ? 'Protegido' : 'Sem USB'));
+  $('kpiSvVal').textContent = sv.paused ? tr('paused') : (sv.state === 'running' ? tr('saving') : (sv.usb_root ? tr('protected') : tr('no_usb')));
   $('kpiSvSub').textContent = (sv.pending_games > 0 ? (sv.pending_games + ' jogo(s) aberto(s) \u2022 ') : '') + (sv.last_msg || '');
   lastSavesPaused = !!sv.paused;
-  $('homePauseSv').textContent = lastSavesPaused ? 'Retomar saves' : 'Pausar saves';
-  $('btnToggleSv').textContent = lastSavesPaused ? 'Retomar' : 'Pausar';
+  $('homePauseSv').textContent = lastSavesPaused ? tr('resume_saves') : tr('pause_saves');
+  $('btnToggleSv').textContent = lastSavesPaused ? tr('resume') : tr('pause');
 
   var pkgs = d.pkg_jobs || [], ipkg = null, pend = 0;
   for (var k = 0; k < pkgs.length; k++) {
@@ -732,12 +776,12 @@ function renderHomeKpis(d) {
     if (pkgs[k].state === 'queued' || pkgs[k].state === 'installing') pend++;
   }
   if (ipkg) {
-    var pp = ipkg.total > 0 ? Math.round((ipkg.got / ipkg.total) * 100) : 0;
+    var pp = ipkg.total > 0 ? Math.round((ipkg.got / ipkg.total) * 100) : (ipkg.local_percent || 0);
     $('kpiPkgVal').textContent = pp + '%';
     $('kpiPkgSub').textContent = ipkg.name.slice(0, 30);
   } else {
-    $('kpiPkgVal').textContent = 'Pronto';
-    $('kpiPkgSub').textContent = pend + ' na fila';
+    $('kpiPkgVal').textContent = tr('ready');
+    $('kpiPkgSub').textContent = pend + ' ' + tr('in_queue');
   }
 }
 

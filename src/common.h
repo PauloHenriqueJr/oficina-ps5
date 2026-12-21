@@ -177,6 +177,8 @@ int         json_get_int(const char *json, const char *key, int default_val);
 int64_t     json_get_int64(const char *json, const char *key, int64_t default_val);
 bool        json_get_bool(const char *json, const char *key, bool default_val);
 void        detect_local_ip(char *out, size_t out_sz);
+const char *tr_lang(const char *pt, const char *en, const char *es, const char *fr,
+                    const char *de, const char *it, const char *ja, const char *zh);
 void        ps5_notify(const char *title, const char *body, bool is_progress);
 const char *state_to_str(DlState st);
 DlState     str_to_state(const char *s);

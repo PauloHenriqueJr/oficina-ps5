@@ -320,7 +320,8 @@ void *pkg_worker_thread(void *arg) {
 
         char cid[64] = "";
         log_msg("pkg", "starting install: %s", path);
-        ps5_notify("Instalando PKG", name, true);
+        ps5_notify(tr_lang("Instalando PKG", "Installing PKG", "Instalando PKG", "Installation PKG",
+                           "PKG wird installiert", "Installazione PKG", "PKG インストール中", "正在安装 PKG"), name, true);
         int err = install_submit(path, name, cid, sizeof(cid));
         if (err != 0) {
             pthread_mutex_lock(&g_pkg_mtx);
@@ -334,7 +335,8 @@ void *pkg_worker_thread(void *arg) {
             }
             g_pkg_jobs[idx].updated_at = now_epoch_sec();
             pthread_mutex_unlock(&g_pkg_mtx);
-            ps5_notify("Erro ao instalar PKG", name, false);
+            ps5_notify(tr_lang("Erro ao instalar PKG", "PKG install error", "Error al instalar PKG", "Erreur installation PKG",
+                               "PKG-Installationsfehler", "Errore installazione PKG", "PKG インストールエラー", "PKG 安装失败"), name, false);
             log_msg("pkg", "submit failed for %s: 0x%08x", name, (unsigned)err);
             continue;
         }
@@ -456,10 +458,12 @@ void *pkg_worker_thread(void *arg) {
                 }
             }
             pthread_mutex_unlock(&g_mutex);
-            ps5_notify("PKG instalado!", name, false);
+            ps5_notify(tr_lang("PKG instalado!", "PKG installed!", "¡PKG instalado!", "PKG installé !",
+                               "PKG installiert!", "PKG installato!", "PKG インストール完了!", "PKG 安装完成!"), name, false);
             log_msg("pkg", "DONE installing %s", name);
         } else {
-            ps5_notify("Erro ao instalar PKG", name, false);
+            ps5_notify(tr_lang("Erro ao instalar PKG", "PKG install error", "Error al instalar PKG", "Erreur installation PKG",
+                               "PKG-Installationsfehler", "Errore installazione PKG", "PKG インストールエラー", "PKG 安装失败"), name, false);
             log_msg("pkg", "FAILED %s: %s", name, fail_msg);
         }
     }

@@ -100,8 +100,12 @@ int main(void) {
     saves_init();
 
     char toast_body[160];
-    snprintf(toast_body, sizeof(toast_body), "Painel em http://%s:%d", g_local_ip, OFICINA_PORT);
-    ps5_notify(OFICINA_NAME " ativo", toast_body, false);
+    snprintf(toast_body, sizeof(toast_body), "%s http://%s:%d",
+             tr_lang("Painel em", "Panel at", "Panel en", "Panneau sur", "Panel unter", "Pannello su", "パネル:", "面板地址:"),
+             g_local_ip, OFICINA_PORT);
+    ps5_notify(tr_lang(OFICINA_NAME " ativo", OFICINA_NAME " running", OFICINA_NAME " activo",
+                       OFICINA_NAME " actif", OFICINA_NAME " aktiv", OFICINA_NAME " attivo",
+                       OFICINA_NAME " 起動中", OFICINA_NAME " 运行中"), toast_body, false);
 
     pthread_t th_dl, th_pkg, th_saves, th_server;
     pthread_attr_t pattr;
