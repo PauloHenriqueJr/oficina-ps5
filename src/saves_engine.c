@@ -251,6 +251,8 @@ static bool is_title_active(const char *t) {
     return false;
 }
 
+static void resolve_game_name(const char *title, const char *backup_tdir, char *out, size_t out_sz);
+
 static void pending_defer(const char *uid, const char *title, int ps5) {
     for (PendingTitle *p = g_pending; p; p = p->next) {
         if (p->ps5 == ps5 && strcmp(p->uid, uid) == 0 && strcmp(p->title, title) == 0) return;
@@ -263,10 +265,13 @@ static void pending_defer(const char *uid, const char *title, int ps5) {
     p->next = g_pending;
     g_pending = p;
     g_sv_pending_count++;
+    char gname[160] = "";
+    resolve_game_name(title, NULL, gname, sizeof(gname));
+    const char *label = gname[0] ? gname : title;
     ps5_notify(tr_lang("Backup adiado (jogo aberto)", "Backup deferred (game active)", "Copia pospuesta (juego activo)",
                        "Sauvegarde différée (jeu actif)", "Backup verschoben (Spiel aktiv)",
-                       "Backup rinviato (gioco attivo)", "バックアップ延期（ゲーム起動中）", "备份已推迟（游戏运行中）"), title, true);
-    log_msg("saves", "deferred %s (game active)", title);
+                       "Backup rinviato (gioco attivo)", "バックアップ延期（ゲーム起動中）", "备份已推迟（游戏运行中）"), label, true);
+    log_msg("saves", "deferred %s (%s, game active)", label, title);
 }
 
 static void pending_remove(const char *uid, const char *title, int ps5) {
