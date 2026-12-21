@@ -20,7 +20,7 @@ Central tudo-em-um para PlayStation 5 desbloqueado: downloads rápidos, instalad
 - **Arquivos & Discos inteligentes:** marcadores persistentes (`OficinaDownloads.id` e `PS5SavesBackup.id`), avisos de troca/ausência de USB, breadcrumbs clicáveis, filtro instantâneo e chip **Só `.pkg`**.
 - **8 idiomas + Modais estilo PS5:** `pt-BR`, `en`, `es`, `fr`, `de`, `it`, `ja`, `zh-CN` com seletor de globo no topo da tela, modais nativos (zero `alert`/`confirm`/`prompt`), notificações sem duplicidade, modo discreto e logs filtráveis.
 
-## Instalação via Payload Manager NG
+## Instalação via Payload Manager
 
 Adicione a fonte **Oficina Official**:
 
