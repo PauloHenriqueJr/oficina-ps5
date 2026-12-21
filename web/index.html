@@ -43,6 +43,27 @@
     background: rgba(14, 22, 40, .88); border: 1px solid rgba(110,160,255,.18);
     padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #c3d4f0;
   }
+  .lang-wrap { position: relative; display: inline-block; }
+  .lang-btn {
+    display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+    background: rgba(14, 22, 40, .92); border: 1px solid rgba(56,189,248,.34);
+    padding: 7px 13px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #e0f2fe;
+    box-shadow: 0 2px 12px rgba(14,165,233,.14);
+  }
+  .lang-btn:hover { border-color: rgba(56,189,248,.7); background: rgba(20,34,62,.96); }
+  .lang-menu {
+    position: absolute; right: 0; top: calc(100% + 8px); z-index: 900; min-width: 196px;
+    background: rgba(11, 18, 34, .98); border: 1px solid rgba(110,160,255,.26);
+    border-radius: 14px; padding: 6px; box-shadow: 0 16px 40px rgba(0,0,0,.62);
+  }
+  .lang-menu button {
+    display: flex; align-items: center; justify-content: space-between; width: 100%;
+    background: transparent; border: 0; color: #c7d6f0; padding: 9px 12px;
+    border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer; text-align: left;
+  }
+  .lang-menu button:hover { background: rgba(56,189,248,.14); color: #fff; }
+  .lang-menu button.active { background: linear-gradient(135deg, rgba(37,99,235,.38), rgba(14,165,233,.32)); color: #e0f2fe; }
+  .lang-code { font-size: 10px; font-weight: 800; color: #7dd3fc; letter-spacing: .04em; opacity: .9; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e; display: inline-block; }
   .dot.off { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
 
@@ -229,16 +250,30 @@
       </div>
     </div>
     <div class="head-right">
-      <select id="topLang" aria-label="Idioma" onchange="quickSetLang(this.value)" style="width:auto;padding:7px 11px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(14,22,40,.9);border:1px solid rgba(110,160,255,.22);color:#d5e2f7;">
-        <option value="pt-BR">PT-BR</option>
-        <option value="en">EN</option>
-        <option value="es">ES</option>
-        <option value="fr">FR</option>
-        <option value="de">DE</option>
-        <option value="it">IT</option>
-        <option value="ja">JA</option>
-        <option value="zh-CN">ZH</option>
-      </select>
+      <div class="lang-wrap" id="langWrap">
+        <button type="button" class="lang-btn" id="langBtn" onclick="toggleLangMenu(event)" aria-label="Idioma / Language" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M3 12h18"/>
+            <path d="M12 3a14 14 0 0 1 0 18"/>
+            <path d="M12 3a14 14 0 0 0 0 18"/>
+          </svg>
+          <span id="langBadge">PT-BR</span>
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#93c5fd" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9l6 6 6-6"/>
+          </svg>
+        </button>
+        <div class="lang-menu hide" id="langMenu">
+          <button type="button" data-lang="pt-BR" onclick="pickLang('pt-BR')"><span>Portugu&ecirc;s (Brasil)</span><span class="lang-code">PT</span></button>
+          <button type="button" data-lang="en" onclick="pickLang('en')"><span>English</span><span class="lang-code">EN</span></button>
+          <button type="button" data-lang="es" onclick="pickLang('es')"><span>Espa&ntilde;ol</span><span class="lang-code">ES</span></button>
+          <button type="button" data-lang="fr" onclick="pickLang('fr')"><span>Fran&ccedil;ais</span><span class="lang-code">FR</span></button>
+          <button type="button" data-lang="de" onclick="pickLang('de')"><span>Deutsch</span><span class="lang-code">DE</span></button>
+          <button type="button" data-lang="it" onclick="pickLang('it')"><span>Italiano</span><span class="lang-code">IT</span></button>
+          <button type="button" data-lang="ja" onclick="pickLang('ja')"><span>&#26085;&#26412;&#35486;</span><span class="lang-code">JA</span></button>
+          <button type="button" data-lang="zh-CN" onclick="pickLang('zh-CN')"><span>&#31616;&#20307;&#20013;&#25991;</span><span class="lang-code">ZH</span></button>
+        </div>
+      </div>
       <button class="btn sec sm" onclick="copyPanelUrl()" id="btnCopy">Copiar link</button>
       <div class="pill"><span class="dot" id="connDot"></span><span id="connText">Conectando...</span></div>
     </div>
@@ -641,7 +676,12 @@ function httpReq(method, url, body, cb) {
 
 function applyLang() {
   var code = $('setLang').value || 'pt-BR';
-  if ($('topLang')) $('topLang').value = code;
+  var shortMap = { 'pt-BR':'PT-BR', 'en':'EN', 'es':'ES', 'fr':'FR', 'de':'DE', 'it':'IT', 'ja':'JA', 'zh-CN':'ZH' };
+  if ($('langBadge')) $('langBadge').textContent = shortMap[code] || code.toUpperCase();
+  var mbtns = document.querySelectorAll('#langMenu button');
+  for (var m = 0; m < mbtns.length; m++) {
+    mbtns[m].className = (mbtns[m].getAttribute('data-lang') === code) ? 'active' : '';
+  }
   var t = I18N[code] || I18N['pt-BR'];
   $('tbtn-home').textContent = t.home; $('tbtn-downloads').textContent = t.dl;
   $('tbtn-saves').textContent = t.sv; $('tbtn-files').textContent = t.files;
@@ -664,6 +704,29 @@ function applyLang() {
   if ($('homePauseSv')) $('homePauseSv').textContent = lastSavesPaused ? t.resume_saves : t.pause_saves;
   if ($('btnToggleSv')) $('btnToggleSv').textContent = lastSavesPaused ? t.resume : t.pause;
   if (document.documentElement) document.documentElement.lang = code;
+}
+function toggleLangMenu(ev) {
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  var menu = $('langMenu'), btn = $('langBtn');
+  if (!menu) return;
+  var open = menu.className.indexOf('hide') >= 0;
+  menu.className = open ? 'lang-menu' : 'lang-menu hide';
+  if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function closeLangMenu() {
+  var menu = $('langMenu'), btn = $('langBtn');
+  if (menu) menu.className = 'lang-menu hide';
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+function pickLang(code) {
+  closeLangMenu();
+  quickSetLang(code);
+}
+if (document.addEventListener) {
+  document.addEventListener('click', function (ev) {
+    var w = $('langWrap');
+    if (w && ev.target && !w.contains(ev.target)) closeLangMenu();
+  });
 }
 function quickSetLang(code) {
   if ($('setLang')) $('setLang').value = code;
