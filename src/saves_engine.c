@@ -20,8 +20,9 @@
 #include <unistd.h>
 
 /* Integrated PS4/PS5 save backup, daily snapshots, history, restore & ZIP export.
- * Fully compatible with PS5SavesBackup.id, backup.conf, backup/saves/ps4|ps5,
- * backup_daily/YYYY-MM-DD, history/ and restore_undo/. */
+ * Uses OficinaSaves.id for new bindings and remains compatible with legacy
+ * PS5SavesBackup.id, backup.conf, backup/saves/ps4|ps5, backup_daily/YYYY-MM-DD,
+ * history/ and restore_undo/. */
 
 #define SAVE_AUTHID         0x4800000000000010ULL
 #define HOME_ROOT           "/user/home"

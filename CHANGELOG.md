@@ -34,13 +34,13 @@ Primeira versão estável consolidada do **Oficina** — central tudo-em-um para
 - Acompanhamento real de status do sistema (`preparing`, `copying`, `installing`, `playable`, `completed`), progresso por bytes/porcentagem local, detecção de aplicativo já instalado e botão **Cancelar**.
 
 ### Backup e restauração de saves (PS4 & PS5)
-- Backup incremental compatível com marcador **`PS5SavesBackup.id`** e assinatura de imagem **`PS5IMG2`**.
+- Backup incremental com marcador **`OficinaSaves.id`** em novos discos, mantendo reconhecimento automático do marcador legado **`PS5SavesBackup.id`** e assinatura de imagem **`PS5IMG2`**.
 - **Agrupamento por jogo** com cards expansíveis, ordenados do mais recente ao mais antigo, exibindo **data e hora reais** e **cache de nomes de jogos** (`.game_name`).
 - Proteção contra corrupção quando um jogo está aberto ou suspenso (adiamento automático), snapshots diários (0–10), histórico de versões, restauração com cópia *undo* e exportação direta em **`.zip`**.
 - Opção para priorizar o backup de saves quando Downloads e Saves compartilham o mesmo USB.
 
 ### Discos inteligentes & Gerenciador de Arquivos
-- Marcadores persistentes **`OficinaDownloads.id`** e **`PS5SavesBackup.id`** — evitam troca de disco ao reiniciar mesmo se `/mnt/usb0` e `/mnt/usb1` inverterem, com avisos claros em caso de desconexão ou troca de porta.
+- Marcadores persistentes **`OficinaDownloads.id`** e **`OficinaSaves.id`** (com reconhecimento automático de `PS5SavesBackup.id`) — evitam troca de disco ao reiniciar mesmo se `/mnt/usb0` e `/mnt/usb1` inverterem, com avisos claros em caso de desconexão ou troca de porta.
 - Atalho **Usar p/ Downloads** disponível em todos os discos > 1 GB (incluindo SSD interno `/data`).
 - Aba **Arquivos** com breadcrumbs clicáveis, filtro instantâneo, chip **Só `.pkg`**, badges (`DIR`/`PKG`/`TMP`/`ARQ`) e instalação/exclusão segura mesmo com aspas ou caracteres especiais no nome.
 

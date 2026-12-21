@@ -18,8 +18,9 @@
 #define OFICINA_LOG_FILE       "/data/oficina/oficina.log"
 #define OFICINA_PID_FILE       "/data/oficina/oficina.pid"
 #define OFICINA_STOP_FILE      "/data/oficina/stop"
-#define OFICINA_SAVE_MARKER    "PS5SavesBackup.id"
-#define OFICINA_DL_MARKER      "OficinaDownloads.id"
+#define OFICINA_SAVE_MARKER         "OficinaSaves.id"
+#define OFICINA_SAVE_MARKER_LEGACY  "PS5SavesBackup.id"
+#define OFICINA_DL_MARKER           "OficinaDownloads.id"
 #define OFICINA_ICON_DIR       "/user/data/oficina"
 #define OFICINA_ICON_PATH      "/user/data/oficina/icon0.png"
 

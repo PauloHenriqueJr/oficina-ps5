@@ -57,7 +57,9 @@ int disks_scan(DiskInfo *out, int max) {
         out[n].is_usb = true;
         out[n].total = tot;
         out[n].free_bytes = fr;
-        read_marker(root, OFICINA_SAVE_MARKER, out[n].save_id, sizeof(out[n].save_id));
+        if (!read_marker(root, OFICINA_SAVE_MARKER, out[n].save_id, sizeof(out[n].save_id))) {
+            read_marker(root, OFICINA_SAVE_MARKER_LEGACY, out[n].save_id, sizeof(out[n].save_id));
+        }
         read_marker(root, OFICINA_DL_MARKER, out[n].dl_id, sizeof(out[n].dl_id));
         n++;
     }
@@ -66,12 +68,18 @@ int disks_scan(DiskInfo *out, int max) {
 
 bool disks_find_by_marker(const char *marker_name, const char *id, char *out_root, size_t out_sz) {
     if (!marker_name || !id || !id[0] || !out_root || out_sz == 0) return false;
+    bool check_legacy_save = (strcmp(marker_name, OFICINA_SAVE_MARKER) == 0);
     DiskInfo list[MAX_DISKS];
     int n = disks_scan(list, MAX_DISKS);
     for (int i = 0; i < n; i++) {
         if (!list[i].is_usb) continue;
         char got[64];
         if (read_marker(list[i].path, marker_name, got, sizeof(got)) && strcmp(got, id) == 0) {
+            snprintf(out_root, out_sz, "%s", list[i].path);
+            return true;
+        }
+        if (check_legacy_save &&
+            read_marker(list[i].path, OFICINA_SAVE_MARKER_LEGACY, got, sizeof(got)) && strcmp(got, id) == 0) {
             snprintf(out_root, out_sz, "%s", list[i].path);
             return true;
         }
@@ -93,6 +101,12 @@ int disks_bind_marker(const char *usb_root, const char *marker_name, char *out_i
     if (!usb_root || !is_usb_path(usb_root) || !marker_name || !out_id || out_sz < 33) return -1;
     char existing[64];
     if (read_marker(usb_root, marker_name, existing, sizeof(existing)) && strlen(existing) == 32) {
+        snprintf(out_id, out_sz, "%s", existing);
+        return 0;
+    }
+    /* Keep legacy save marker intact if present so existing backups remain recognized. */
+    if (strcmp(marker_name, OFICINA_SAVE_MARKER) == 0 &&
+        read_marker(usb_root, OFICINA_SAVE_MARKER_LEGACY, existing, sizeof(existing)) && strlen(existing) == 32) {
         snprintf(out_id, out_sz, "%s", existing);
         return 0;
     }

@@ -6,7 +6,7 @@ Versão estável consolidada **Oficina v1.0.0** (`stable`) — central tudo-em-u
 
 1. Baixe `Oficina_v1.0.0.elf` abaixo (ou atualize pelo **Payload Manager NG** usando a fonte **Oficina Official**).
 2. Abra o painel pela aba **Mídia** (`Oficina`, `OFIC00001`) ou escaneie o QR Code para acessar `http://<IP-do-PS5>:8136/` no celular.
-3. Na aba **Início**, vincule seu disco de **Downloads** (`OficinaDownloads.id`) e/ou **Saves** (`PS5SavesBackup.id`).
+3. Na aba **Início**, vincule seu disco de **Downloads** (`OficinaDownloads.id`) e/ou **Saves** (`OficinaSaves.id`; também reconhece `PS5SavesBackup.id` existente).
 
 ## O que vem na v1.0.0 (Stable)
 
@@ -28,7 +28,7 @@ Versão estável consolidada **Oficina v1.0.0** (`stable`) — central tudo-em-u
 - Status real do PS5 (`preparing`, `copying`, `installing`, `playable`, `completed`), progresso por bytes/porcentagem local, detecção de app já instalado e botão **Cancelar**.
 
 ### Backup e restauração de saves (PS4 & PS5)
-- Backup incremental compatível com `PS5SavesBackup.id` e assinatura `PS5IMG2`.
+- Backup incremental usando `OficinaSaves.id` em novos discos, com reconhecimento automático de `PS5SavesBackup.id` existente e assinatura `PS5IMG2`.
 - **Agrupado por jogo**, ordenado do mais recente ao mais antigo, com **data/hora reais** e cache de nomes (`.game_name`).
 - Proteção contra jogo aberto/suspenso, snapshots diários (0–10), histórico, restauração com *undo* e exportação em **`.zip`**.
 
