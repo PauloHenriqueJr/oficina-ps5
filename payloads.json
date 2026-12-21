@@ -1,0 +1,23 @@
+{
+  "icons_url": "https://raw.githubusercontent.com/PauloHenriqueJr/oficina-ps5/main/payload_icons.json",
+  "payloads": [
+    {
+      "id": "oficina",
+      "name": "Oficina",
+      "filename": "Oficina_v1.0.0.elf",
+      "url": "https://github.com/PauloHenriqueJr/oficina-ps5/releases/download/v1.0.0/Oficina_v1.0.0.elf",
+      "source": "https://github.com/PauloHenriqueJr/oficina-ps5",
+      "source_direct": "https://github.com/PauloHenriqueJr/oficina-ps5/releases/download/v1.0.0/Oficina_v1.0.0.elf",
+      "description": "Central nativa para PS5: downloads com até 64 conexões keep-alive (SSD interno e USB/exFAT), captura automática no navegador, Debrid opcional, instalador de FPKG, backup/restauração de saves PS4/PS5 com snapshots diários e download em .zip, gerenciador de arquivos, logs filtráveis, 8 idiomas, QR Code offline e atalho na aba Mídia.",
+      "last_update": "2026-12-21",
+      "added": "2026-12-21T00:00:00Z",
+      "version": "v1.0.0",
+      "category": "Utilities",
+      "group": "Utilities",
+      "checksum": "841dbdcef7e1bf7f2a391aad3dcfda67e6c9f2b1cb0d096be0ff7953c00af2d9",
+      "author": "PauloHenriqueJr",
+      "port": 8136,
+      "icon_key": "2bf449a13cab9985eb01177d890982e12c24d49cd1dd7c3d64923844f0f26ff2"
+    }
+  ]
+}
