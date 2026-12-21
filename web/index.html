@@ -167,8 +167,21 @@
   .dl-err { margin-top: 8px; font-size: 12px; color: #fecaca; background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.3); padding: 9px 12px; border-radius: 10px; }
   .btns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
   .empty { text-align: center; color: #8da2c6; padding: 24px 12px; font-size: 13px; }
-  .file-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 8px; border-bottom: 1px solid rgba(110,160,255,.1); font-size: 13px; flex-wrap: wrap; }
-  .file-row a { color: #7dd3fc; text-decoration: none; cursor: pointer; font-weight: 600; }
+  .file-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 12px; border: 1px solid rgba(110,160,255,.08); background: rgba(9,15,28,.55); border-radius: 12px; margin-bottom: 6px; font-size: 13px; flex-wrap: wrap; }
+  .file-row:hover { border-color: rgba(56,189,248,.32); background: rgba(16,28,52,.78); }
+  .file-row.pkg { border-color: rgba(34,197,94,.24); background: rgba(10,28,22,.48); }
+  .file-row button.dir-btn { background: transparent; border: 0; color: #e2eeff; font-size: 13px; font-weight: 600; cursor: pointer; padding: 2px 4px; display: inline-flex; align-items: center; gap: 8px; text-align: left; }
+  .file-row button.dir-btn:hover { color: #7dd3fc; }
+  .file-ic { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 8px; font-size: 10px; font-weight: 800; letter-spacing: .04em; flex-shrink: 0; }
+  .file-ic.dir { background: rgba(56,189,248,.16); color: #7dd3fc; border: 1px solid rgba(56,189,248,.3); }
+  .file-ic.pkg { background: rgba(34,197,94,.18); color: #86efac; border: 1px solid rgba(34,197,94,.36); }
+  .file-ic.tmp { background: rgba(245,158,11,.16); color: #fcd34d; border: 1px solid rgba(245,158,11,.34); }
+  .file-ic.bin { background: rgba(148,163,184,.12); color: #94a3b8; border: 1px solid rgba(148,163,184,.2); }
+  .crumbs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 10px 0 8px; font-size: 12px; }
+  .crumbs button { background: rgba(255,255,255,.05); border: 1px solid rgba(110,160,255,.16); color: #c3d4f0; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .crumbs button.cur { background: rgba(56,189,248,.16); border-color: rgba(56,189,248,.38); color: #e0f2fe; }
+  .crumbs .sep { color: #5c7299; padding: 0 2px; }
+  .file-meta-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 10px; font-size: 12px; color: #8da2c6; }
   pre.logs { background: #050911; border: 1px solid rgba(110,160,255,.16); border-radius: 12px; padding: 14px; max-height: 460px; overflow: auto; font-size: 12px; line-height: 1.55; color: #c7d6f0; white-space: pre-wrap; margin: 0; }
   .warn-box { margin-top: 8px; padding: 9px 12px; border-radius: 10px; font-size: 12px; background: rgba(245,158,11,.13); border: 1px solid rgba(245,158,11,.35); color: #fde68a; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .err-banner { margin-top: 12px; padding: 12px 14px; border-radius: 12px; font-size: 13px; background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.36); color: #fecaca; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -357,11 +370,21 @@
   <section id="tab-files" class="hide">
     <div class="card">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <input id="browseDir" type="text" value="/data" style="flex:1;min-width:180px;">
+        <input id="browseDir" type="text" value="/data" style="flex:1;min-width:180px;" onkeydown="if(event.keyCode===13)loadFiles()">
         <button class="btn sec sm" onclick="loadFiles()">Abrir</button>
         <button class="btn sec sm" onclick="browseUp()">Subir</button>
+        <button class="btn sec sm" onclick="loadFiles()">Atualizar</button>
       </div>
-      <div class="chips" id="chips-files" style="margin-bottom:12px;"></div>
+      <div class="chips" id="chips-files" style="margin-top:10px;"></div>
+      <div class="crumbs" id="fileCrumbs"></div>
+      <div class="file-meta-bar">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:1;min-width:200px;">
+          <input id="fileFilter" type="text" placeholder="Filtrar nesta pasta..." style="max-width:260px;padding:7px 11px;font-size:12px;" oninput="renderFiles()">
+          <span class="chip" id="chipPkgOnly" onclick="togglePkgOnly()">S&oacute; .pkg</span>
+          <label class="chk" style="margin:0;font-size:12px;"><input type="checkbox" id="fileDelAfter"> Apagar .pkg ap&oacute;s instalar</label>
+        </div>
+        <span id="fileCount"></span>
+      </div>
       <div id="fileList"><div class="empty">Carregando...</div></div>
     </div>
   </section>
@@ -929,27 +952,83 @@ function restoreSave(ps, uid, title, save) {
   });
 }
 
+var lastFilesDir = '/data', lastFilesEntries = [], filesPkgOnly = false;
+function togglePkgOnly() {
+  filesPkgOnly = !filesPkgOnly;
+  $('chipPkgOnly').className = filesPkgOnly ? 'chip active' : 'chip';
+  renderFiles();
+}
+function renderBreadcrumbs(dir) {
+  var box = $('fileCrumbs');
+  var parts = (dir || '/').split('/'), clean = [];
+  for (var i = 0; i < parts.length; i++) if (parts[i]) clean.push(parts[i]);
+  var h = '<button class="' + (clean.length ? '' : 'cur') + '" onclick="loadFiles(\'/\')">/</button>';
+  var acc = '';
+  for (var j = 0; j < clean.length; j++) {
+    acc += '/' + clean[j];
+    var isCur = (j === clean.length - 1);
+    var safe = acc.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+    h += '<span class="sep">&rsaquo;</span><button class="' + (isCur ? 'cur' : '') + '" onclick="loadFiles(\'' + safe + '\')">' + esc(clean[j]) + '</button>';
+  }
+  box.innerHTML = h;
+}
+function openFileIdx(idx) {
+  var e = lastFilesEntries[idx];
+  if (!e || !e.is_dir) return;
+  loadFiles((lastFilesDir.charAt(lastFilesDir.length - 1) === '/' ? lastFilesDir : lastFilesDir + '/') + e.name);
+}
+function installFileIdx(idx) {
+  var e = lastFilesEntries[idx];
+  if (!e || !e.is_pkg) return;
+  var full = (lastFilesDir.charAt(lastFilesDir.length - 1) === '/' ? lastFilesDir : lastFilesDir + '/') + e.name;
+  var del = $('fileDelAfter') ? $('fileDelAfter').checked : false;
+  installPkg(full, del);
+}
+function delFileIdx(idx) {
+  var e = lastFilesEntries[idx];
+  if (!e) return;
+  var full = (lastFilesDir.charAt(lastFilesDir.length - 1) === '/' ? lastFilesDir : lastFilesDir + '/') + e.name;
+  delFile(full);
+}
+function renderFiles() {
+  var box = $('fileList'), q = (($('fileFilter') && $('fileFilter').value) || '').toLowerCase();
+  var h = '', shown = 0, nDir = 0, nPkg = 0, nOther = 0;
+  for (var i = 0; i < lastFilesEntries.length; i++) {
+    var e = lastFilesEntries[i];
+    if (e.is_dir) nDir++; else if (e.is_pkg) nPkg++; else nOther++;
+    if (q && e.name.toLowerCase().indexOf(q) < 0) continue;
+    if (filesPkgOnly && !e.is_dir && !e.is_pkg) continue;
+    shown++;
+    var icCls = e.is_dir ? 'dir' : (e.is_pkg ? 'pkg' : (e.is_temp ? 'tmp' : 'bin'));
+    var icTxt = e.is_dir ? 'DIR' : (e.is_pkg ? 'PKG' : (e.is_temp ? 'TMP' : 'ARQ'));
+    var left = e.is_dir
+      ? '<button class="dir-btn" onclick="openFileIdx(' + i + ')"><span class="file-ic dir">DIR</span><span>' + esc(e.name) + '</span></button>'
+      : '<span style="display:inline-flex;align-items:center;gap:8px;word-break:break-all;"><span class="file-ic ' + icCls + '">' + icTxt + '</span><span>' + esc(e.name) + '</span></span>';
+    var acts = '';
+    if (e.is_pkg) acts += '<button class="btn ok sm" onclick="installFileIdx(' + i + ')">Instalar PKG</button>';
+    if (e.is_pkg || e.is_temp) acts += '<button class="btn err sm" onclick="delFileIdx(' + i + ')">Apagar</button>';
+    h += '<div class="file-row' + (e.is_pkg ? ' pkg' : '') + '">' + left +
+         '<span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><span class="sub">' + (e.is_dir ? 'pasta' : fmtBytes(e.size)) + '</span>' + acts + '</span></div>';
+  }
+  $('fileCount').textContent = nDir + ' pasta(s) \u2022 ' + nPkg + ' PKG(s) \u2022 ' + nOther + ' outro(s)';
+  box.innerHTML = shown ? h : '<div class="empty">' + (lastFilesEntries.length ? 'Nenhum item corresponde ao filtro.' : 'Pasta vazia.') + '</div>';
+}
 function loadFiles(override) {
   if (override) $('browseDir').value = override;
   var dir = $('browseDir').value || '/data';
+  lastFilesDir = dir;
+  renderBreadcrumbs(dir);
   httpReq('GET', '/api/files?dir=' + encodeURIComponent(dir), null, function (st, txt) {
-    var box = $('fileList');
-    if (st !== 200) { box.innerHTML = '<div class="empty">Erro ao abrir pasta.</div>'; return; }
+    if (st !== 200) { $('fileList').innerHTML = '<div class="empty">Erro ao abrir pasta.</div>'; return; }
     var j; try { j = JSON.parse(txt); } catch (e) { return; }
     var es = j.entries || [];
-    es.sort(function (a, b) { if (a.is_dir !== b.is_dir) return a.is_dir ? -1 : 1; return a.name.localeCompare(b.name); });
-    if (!es.length) { box.innerHTML = '<div class="empty">Pasta vazia.</div>'; return; }
-    var h = '';
-    for (var i = 0; i < es.length; i++) {
-      var e = es[i], full = (dir.charAt(dir.length - 1) === '/' ? dir : dir + '/') + e.name;
-      var sf = full.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-      var acts = '';
-      if (e.is_pkg) acts += '<button class="btn ok sm" onclick="installPkg(\'' + sf + '\',false)">Instalar</button> ';
-      if (e.is_pkg || e.is_temp) acts += '<button class="btn err sm" onclick="delFile(\'' + sf + '\')">Apagar</button>';
-      h += '<div class="file-row"><span>' + (e.is_dir ? '<a onclick="loadFiles(\'' + sf + '\')">[DIR] ' + esc(e.name) + '</a>' : esc(e.name)) + '</span>' +
-           '<span style="display:flex;align-items:center;gap:8px;"><span class="sub">' + (e.is_dir ? '' : fmtBytes(e.size)) + '</span>' + acts + '</span></div>';
-    }
-    box.innerHTML = h;
+    es.sort(function (a, b) {
+      if (a.is_dir !== b.is_dir) return a.is_dir ? -1 : 1;
+      if (a.is_pkg !== b.is_pkg) return a.is_pkg ? -1 : 1;
+      return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+    });
+    lastFilesEntries = es;
+    renderFiles();
   });
 }
 function browseUp() { var d = ($('browseDir').value || '').replace(/\/+$/,''), idx = d.lastIndexOf('/'); $('browseDir').value = idx > 0 ? d.slice(0, idx) : '/'; loadFiles(); }
