@@ -425,7 +425,11 @@ static void handle_client(int fd) {
         pthread_mutex_lock(&g_mutex);
         char s[MAX_PATH_LEN];
         if (json_get_string(body, "lang", s, sizeof(s)) == 0 && s[0]) strncpy(g_settings.lang, s, sizeof(g_settings.lang) - 1);
-        if (json_get_string(body, "default_dir", s, sizeof(s)) == 0 && s[0]) strncpy(g_settings.default_dir, s, sizeof(g_settings.default_dir) - 1);
+        if (json_get_string(body, "default_dir", s, sizeof(s)) == 0 && s[0]) {
+            strncpy(g_settings.default_dir, s, sizeof(g_settings.default_dir) - 1);
+            if (!is_usb_path(s)) g_settings.dl_usb_id[0] = '\0';
+        }
+        if (json_get_bool(body, "clear_dl_usb", false)) g_settings.dl_usb_id[0] = '\0';
         int ci = json_get_int(body, "default_conns_internal", g_settings.default_conns_internal);
         int cu = json_get_int(body, "default_conns_usb", g_settings.default_conns_usb);
         g_settings.default_conns_internal = (ci < 1) ? 1 : (ci > MAX_CONNS ? MAX_CONNS : ci);

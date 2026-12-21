@@ -67,6 +67,13 @@
   .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e; display: inline-block; }
   .dot.off { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
 
+  .nav-hint {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 4px 8px; border-radius: 7px; font-size: 10px; font-weight: 800; letter-spacing: .04em;
+    background: rgba(148,163,184,.14); color: #94a3b8; border: 1px solid rgba(148,163,184,.24);
+    margin: 0 4px; align-self: center; cursor: pointer;
+  }
+  .nav-hint:hover { color: #e0f2fe; border-color: rgba(56,189,248,.45); }
   nav.tabs {
     display: inline-flex; gap: 6px; margin-bottom: 20px; flex-wrap: wrap;
     background: rgba(10, 17, 32, .88);
@@ -140,9 +147,55 @@
   label { display: block; font-size: 12px; color: #9db2d4; margin-bottom: 6px; font-weight: 600; }
   input, select {
     width: 100%; background: rgba(6, 11, 20, .92); color: #f3f7ff;
-    border: 1px solid rgba(110,160,255,.2); border-radius: 11px;
-    padding: 11px 13px; font-size: 14px;
+    border: 1px solid rgba(110,160,255,.22); border-radius: 12px;
+    padding: 11px 14px; font-size: 14px;
+    font-family: inherit;
   }
+  input:hover, select:hover { border-color: rgba(56,189,248,.42); }
+  select {
+    -webkit-appearance: none; -moz-appearance: none; appearance: none;
+    padding-right: 40px; cursor: pointer;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237dd3fc' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 13px center;
+    background-size: 15px 15px;
+  }
+  select::-ms-expand { display: none; }
+  input[type="number"] { -moz-appearance: textfield; }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+  .set-sec-sub { font-size: 12px; color: #7f95ba; margin: -6px 0 14px; }
+  .sw-list { margin-top: 12px; border: 1px solid rgba(110,160,255,.12); border-radius: 14px; overflow: hidden; background: rgba(6,11,20,.48); }
+  .sw-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 13px 16px; border-bottom: 1px solid rgba(110,160,255,.09); cursor: pointer; margin: 0;
+  }
+  .sw-row:last-child { border-bottom: 0; }
+  .sw-row:hover { background: rgba(56,189,248,.05); }
+  .sw-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .sw-title { font-size: 13px; font-weight: 600; color: #edf4ff; }
+  .sw-desc { font-size: 11px; color: #7f95ba; font-weight: 400; }
+  .sw { position: relative; display: inline-block; width: 46px; height: 26px; flex-shrink: 0; }
+  .sw input { opacity: 0; width: 0; height: 0; position: absolute; margin: 0; }
+  .sw-track {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(51,65,85,.9); border: 1px solid rgba(148,163,184,.28);
+    border-radius: 999px; transition: background .18s, border-color .18s;
+  }
+  .sw-track:before {
+    content: ""; position: absolute; left: 3px; top: 3px;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: #e2e8f0; box-shadow: 0 2px 6px rgba(0,0,0,.4);
+    transition: transform .18s, background .18s;
+  }
+  .sw input:checked + .sw-track { background: linear-gradient(135deg, #2563eb, #0ea5e9); border-color: #38bdf8; }
+  .sw input:checked + .sw-track:before { transform: translateX(20px); background: #ffffff; }
+  .sw input:focus + .sw-track { box-shadow: 0 0 0 2px rgba(56,189,248,.6); }
+  .set-divider { height: 1px; background: rgba(110,160,255,.12); margin: 16px 0 0; }
+  .disk-btns .btn.active-disk { background: rgba(34,197,94,.2); color: #86efac; border: 1px solid rgba(34,197,94,.44); }
+  .disk-btns .btn.active-dl { background: rgba(56,189,248,.2); color: #bae6fd; border: 1px solid rgba(56,189,248,.48); }
+  .disk-note { font-size: 11px; color: #7f95ba; align-self: center; margin-left: 4px; }
   .row { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
   .col { flex: 1; min-width: 220px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
@@ -221,7 +274,14 @@
     .hero-grid { flex-direction: column; }
     .qr-card { width: 100%; flex-direction: row; text-align: left; justify-content: flex-start; gap: 14px; padding: 12px 14px; }
     .qr-box { width: 82px; height: 82px; margin: 0; flex-shrink: 0; }
-    nav.tabs { display: flex; width: 100%; overflow-x: auto; flex-wrap: nowrap; border-radius: 14px; }
+    .nav-hint {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 4px 8px; border-radius: 7px; font-size: 10px; font-weight: 800; letter-spacing: .04em;
+    background: rgba(148,163,184,.14); color: #94a3b8; border: 1px solid rgba(148,163,184,.24);
+    margin: 0 4px; align-self: center; cursor: pointer;
+  }
+  .nav-hint:hover { color: #e0f2fe; border-color: rgba(56,189,248,.45); }
+  nav.tabs { display: flex; width: 100%; overflow-x: auto; flex-wrap: nowrap; border-radius: 14px; }
     nav.tabs button { flex: 1; white-space: nowrap; padding: 9px 12px; font-size: 12px; }
     .col { min-width: 100%; max-width: none !important; }
     .actions-row { flex-direction: column; align-items: stretch; }
@@ -280,12 +340,14 @@
   </header>
 
   <nav class="tabs">
+    <span class="nav-hint" onclick="stepTab(-1)" title="Aba anterior (L1)">L1</span>
     <button id="tbtn-home" class="active" onclick="showTab('home')">In&iacute;cio</button>
     <button id="tbtn-downloads" onclick="showTab('downloads')">Downloads</button>
     <button id="tbtn-saves" onclick="showTab('saves')">Saves</button>
     <button id="tbtn-files" onclick="showTab('files')">Arquivos</button>
     <button id="tbtn-logs" onclick="showTab('logs')">Logs</button>
     <button id="tbtn-settings" onclick="showTab('settings')">Ajustes</button>
+    <span class="nav-hint" onclick="stepTab(1)" title="Pr&oacute;xima aba (R1)">R1</span>
   </nav>
 
   <section id="tab-home">
@@ -456,22 +518,12 @@
   </section>
 
   <section id="tab-settings" class="hide">
+    <input type="hidden" id="setLang" value="pt-BR">
+
     <div class="card">
-      <div class="card-title">Geral &amp; Idioma</div>
+      <div class="card-title">Downloads &amp; Sistema</div>
+      <div class="set-sec-sub">O idioma &eacute; alterado direto pelo &iacute;cone de globo no topo da tela e vale para o painel web, aba M&iacute;dia e notifica&ccedil;&otilde;es do PS5.</div>
       <div class="row" style="margin-top:0;">
-        <div class="col">
-          <label for="setLang">Idioma (8 idiomas)</label>
-          <select id="setLang" onchange="applyLang()">
-            <option value="pt-BR">Portugu&ecirc;s (Brasil)</option>
-            <option value="en">English</option>
-            <option value="es">Espa&ntilde;ol</option>
-            <option value="fr">Fran&ccedil;ais</option>
-            <option value="de">Deutsch</option>
-            <option value="it">Italiano</option>
-            <option value="ja">&#26085;&#26412;&#35486;</option>
-            <option value="zh-CN">&#31616;&#20307;&#20013;&#25991;</option>
-          </select>
-        </div>
         <div class="col">
           <label for="setDir">Pasta padr&atilde;o de downloads</label>
           <input id="setDir" type="text" value="/data/downloads">
@@ -480,21 +532,22 @@
       </div>
       <div class="row">
         <div class="col">
-          <label for="setConnsInt">Conex&otilde;es padr&atilde;o (SSD interno)</label>
-          <select id="setConnsInt"><option value="1">1</option><option value="4">4</option><option value="8">8</option><option value="16" selected>16</option><option value="32">32</option><option value="64">64</option></select>
+          <label for="setConnsInt">Conex&otilde;es padr&atilde;o &bull; SSD interno</label>
+          <select id="setConnsInt"><option value="1">1 conex&atilde;o</option><option value="4">4 conex&otilde;es</option><option value="8">8 conex&otilde;es</option><option value="16" selected>16 conex&otilde;es</option><option value="32">32 conex&otilde;es</option><option value="64">64 conex&otilde;es</option></select>
         </div>
         <div class="col">
-          <label for="setConnsUsb">Conex&otilde;es padr&atilde;o (USB/SSD externo)</label>
-          <select id="setConnsUsb"><option value="1">1</option><option value="4">4</option><option value="8">8</option><option value="16" selected>16</option><option value="32">32</option><option value="64">64</option></select>
+          <label for="setConnsUsb">Conex&otilde;es padr&atilde;o &bull; USB / SSD externo</label>
+          <select id="setConnsUsb"><option value="1">1 conex&atilde;o</option><option value="4">4 conex&otilde;es</option><option value="8">8 conex&otilde;es</option><option value="16" selected>16 conex&otilde;es</option><option value="32">32 conex&otilde;es</option><option value="64">64 conex&otilde;es</option></select>
         </div>
       </div>
-      <div class="row">
-        <label class="chk"><input type="checkbox" id="setInsecure" checked> Ignorar SSL</label>
-        <label class="chk"><input type="checkbox" id="setAutoResume"> Retomar ao iniciar</label>
-        <label class="chk"><input type="checkbox" id="setNotify" checked> Notifica&ccedil;&otilde;es PS5</label>
-        <label class="chk"><input type="checkbox" id="setQuiet"> Modo discreto</label>
-        <label class="chk"><input type="checkbox" id="setPrioritize" checked> Priorizar save no mesmo USB</label>
+      <div class="sw-list">
+        <label class="sw-row"><span class="sw-txt"><span class="sw-title">Ignorar erros de certificado SSL</span><span class="sw-desc">Recomendado para servidores externos e links tempor&aacute;rios.</span></span><span class="sw"><input type="checkbox" id="setInsecure" checked><span class="sw-track"></span></span></label>
+        <label class="sw-row"><span class="sw-txt"><span class="sw-title">Retomar downloads ao iniciar</span><span class="sw-desc">Continua automaticamente downloads pausados quando o Oficina abre.</span></span><span class="sw"><input type="checkbox" id="setAutoResume"><span class="sw-track"></span></span></label>
+        <label class="sw-row"><span class="sw-txt"><span class="sw-title">Notifica&ccedil;&otilde;es nativas do PS5</span><span class="sw-desc">Exibe avisos de download, instala&ccedil;&atilde;o PKG e backup na TV.</span></span><span class="sw"><input type="checkbox" id="setNotify" checked><span class="sw-track"></span></span></label>
+        <label class="sw-row"><span class="sw-txt"><span class="sw-title">Modo discreto durante jogos</span><span class="sw-desc">Oculta avisos de progresso e de jogo aberto enquanto voc&ecirc; joga.</span></span><span class="sw"><input type="checkbox" id="setQuiet"><span class="sw-track"></span></span></label>
+        <label class="sw-row"><span class="sw-txt"><span class="sw-title">Priorizar backup de saves no mesmo USB</span><span class="sw-desc">Reduz a escrita de downloads por instantes enquanto salva seu jogo.</span></span><span class="sw"><input type="checkbox" id="setPrioritize" checked><span class="sw-track"></span></span></label>
       </div>
+      <div class="set-divider"></div>
       <div class="actions-row">
         <div class="btns" style="margin-top:0;">
           <button class="btn sec sm" onclick="reinstallTile()" data-i18n="reinstall_tile">Reinstalar atalho em M&iacute;dia</button>
@@ -506,9 +559,10 @@
 
     <div class="card">
       <div class="card-title">Backup de Saves</div>
+      <div class="set-sec-sub">Compat&iacute;vel com PS5SavesBackup.id, backup_daily/ e hist&oacute;rico existente no SSD externo.</div>
       <div class="row" style="margin-top:0;">
         <div class="col">
-          <label for="svInterval">Intervalo (segundos)</label>
+          <label for="svInterval">Intervalo de verifica&ccedil;&atilde;o (segundos)</label>
           <input id="svInterval" type="number" min="30" max="3600" value="60">
         </div>
         <div class="col">
@@ -520,22 +574,24 @@
           <input id="svHist" type="number" min="0" max="30" value="3">
         </div>
       </div>
-      <div class="row">
-        <label class="chk"><input type="checkbox" id="svEnabled" checked> Ativar backup autom&aacute;tico</label>
-        <label class="chk"><input type="checkbox" id="svPs5" checked> Saves PS5</label>
-        <label class="chk"><input type="checkbox" id="svPs4" checked> Saves PS4</label>
+      <div class="sw-list">
+        <label class="sw-row"><span class="sw-txt"><span class="sw-title">Backup autom&aacute;tico ativo</span><span class="sw-desc">Salva automaticamente apenas o que mudou ap&oacute;s fechar os jogos.</span></span><span class="sw"><input type="checkbox" id="svEnabled" checked><span class="sw-track"></span></span></label>
+        <label class="sw-row"><span class="sw-txt"><span class="sw-title">Incluir saves de PS5</span><span class="sw-desc">Monitora t&iacute;tulos PPSA de todos os usu&aacute;rios do console.</span></span><span class="sw"><input type="checkbox" id="svPs5" checked><span class="sw-track"></span></span></label>
+        <label class="sw-row"><span class="sw-txt"><span class="sw-title">Incluir saves de PS4</span><span class="sw-desc">Monitora t&iacute;tulos CUSA em execu&ccedil;&atilde;o no PS5.</span></span><span class="sw"><input type="checkbox" id="svPs4" checked><span class="sw-track"></span></span></label>
       </div>
+      <div class="set-divider"></div>
       <div class="actions-row">
-        <span class="sub">Compat&iacute;vel com PS5SavesBackup.id e backup_daily/ existentes.</span>
-        <button class="btn sec" onclick="saveSavesCfg()">Salvar config de saves</button>
+        <span class="sub">Para trocar o SSD de destino dos saves, clique em &ldquo;Usar p/ Saves&rdquo; na aba In&iacute;cio.</span>
+        <button class="btn" onclick="saveSavesCfg()">Salvar config de saves</button>
       </div>
     </div>
 
     <div class="card">
       <div class="card-title">Chaves Debrid (opcionais)</div>
+      <div class="set-sec-sub">Salvas apenas localmente em /data/oficina/debrid.json. Nunca s&atilde;o exibidas de volta nem registradas em logs.</div>
       <div class="row" style="margin-top:0;">
         <div class="col">
-          <label for="debProvider">Provedor ativo</label>
+          <label for="debProvider">Provedor padr&atilde;o</label>
           <select id="debProvider">
             <option value="realdebrid">Real-Debrid</option>
             <option value="torbox">TorBox</option>
@@ -550,8 +606,9 @@
         <div class="col"><label>AllDebrid <span id="st-ad" class="status-pill off">n&atilde;o configurada</span></label><input id="keyAd" type="password" placeholder="Em branco mant&eacute;m atual"></div>
         <div class="col"><label>Premiumize <span id="st-pm" class="status-pill off">n&atilde;o configurada</span></label><input id="keyPm" type="password" placeholder="Em branco mant&eacute;m atual"></div>
       </div>
+      <div class="set-divider"></div>
       <div class="actions-row">
-        <span class="sub">As chaves ficam em /data/oficina/debrid.json e nunca s&atilde;o exibidas de volta.</span>
+        <span class="sub">S&oacute; &eacute; usado quando voc&ecirc; marca &ldquo;Usar Debrid&rdquo; ao adicionar um download.</span>
         <button class="btn sec" onclick="saveDebridKeys()">Salvar chaves Debrid</button>
       </div>
     </div>
@@ -744,10 +801,12 @@ function quickSetLang(code) {
   httpReq('POST', '/api/settings', p, function () { showToast(tr('saved_toast'), 'ok'); poll(); });
 }
 
+var TAB_ORDER = ['home','downloads','saves','files','logs','settings'];
+var currentTab = 'home';
 function showTab(tab) {
-  var tabs = ['home','downloads','saves','files','logs','settings'];
-  for (var i = 0; i < tabs.length; i++) {
-    var k = tabs[i];
+  currentTab = tab;
+  for (var i = 0; i < TAB_ORDER.length; i++) {
+    var k = TAB_ORDER[i];
     $('tbtn-' + k).className = (k === tab) ? 'active' : '';
     $('tab-' + k).className = (k === tab) ? '' : 'hide';
   }
@@ -756,6 +815,54 @@ function showTab(tab) {
   if (tab === 'logs') loadLogs();
   if (tab === 'settings') { loadDebridStatus(); loadSavesCfg(); }
 }
+function stepTab(dir) {
+  var idx = 0;
+  for (var i = 0; i < TAB_ORDER.length; i++) if (TAB_ORDER[i] === currentTab) { idx = i; break; }
+  var next = (idx + dir + TAB_ORDER.length) % TAB_ORDER.length;
+  showTab(TAB_ORDER[next]);
+  var btn = $('tbtn-' + TAB_ORDER[next]);
+  if (btn && btn.focus) { try { btn.focus(); } catch (e) {} }
+}
+function smoothScrollBy(dy) {
+  try { window.scrollBy({ top: dy, behavior: 'smooth' }); } catch (e) { window.scrollBy(0, dy); }
+}
+/* DualSense / keyboard navigation (browser-only, zero system pad interception) */
+if (document.addEventListener) {
+  document.addEventListener('keydown', function (ev) {
+    var k = ev.keyCode || ev.which;
+    var tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toLowerCase() : '';
+    var typing = (tag === 'input' || tag === 'textarea' || tag === 'select');
+    if (k === 27) { closeLangMenu(); return; }
+    if (typing) return;
+    if (k === 33 || k === 219) { stepTab(-1); if (ev.preventDefault) ev.preventDefault(); } /* PageUp / [ */
+    else if (k === 34 || k === 221) { stepTab(1); if (ev.preventDefault) ev.preventDefault(); } /* PageDown / ] */
+  });
+}
+(function () {
+  if (!navigator.getGamepads) return;
+  var prevBtn = {};
+  var gpTimer = function () {
+    var pads = [];
+    try { pads = navigator.getGamepads() || []; } catch (e) { pads = []; }
+    for (var i = 0; i < pads.length; i++) {
+      var gp = pads[i];
+      if (!gp || !gp.buttons) continue;
+      var l1 = !!(gp.buttons[4] && gp.buttons[4].pressed);
+      var r1 = !!(gp.buttons[5] && gp.buttons[5].pressed);
+      var l2 = (gp.buttons[6] && (gp.buttons[6].pressed || gp.buttons[6].value > 0.35));
+      var r2 = (gp.buttons[7] && (gp.buttons[7].pressed || gp.buttons[7].value > 0.35));
+      var key = String(i);
+      if (l1 && !prevBtn[key + 'l1']) stepTab(-1);
+      if (r1 && !prevBtn[key + 'r1']) stepTab(1);
+      if (l2) smoothScrollBy(-220);
+      if (r2) smoothScrollBy(220);
+      prevBtn[key + 'l1'] = l1;
+      prevBtn[key + 'r1'] = r1;
+    }
+    setTimeout(gpTimer, 110);
+  };
+  setTimeout(gpTimer, 500);
+})();
 
 function copyPanelUrl() { if (currentPanelUrl && window.prompt) window.prompt('Link do Oficina:', currentPanelUrl); }
 function setFieldDir(id, d) { var el = $(id); if (el) el.value = d; if (id === 'dlDir') checkLowSpace(); }
@@ -806,7 +913,7 @@ function poll() {
     }
 
     $('catchBanner').className = d.catch_active ? 'card' : 'card hide';
-    renderStorage(d.storage || []);
+    renderStorage(d.storage || [], d.resolved_dl_dir || '');
     renderDownloads(d.downloads || []);
     renderHistory(d.history || []);
     renderPkgJobs(d.pkg_jobs || []);
@@ -848,23 +955,34 @@ function renderHomeKpis(d) {
   }
 }
 
-function renderStorage(list) {
+function renderStorage(list, resolvedDl) {
   lastStorage = list || [];
   var sorted = lastStorage.slice().sort(function (a, b) { return b.free - a.free; });
+  var rdir = resolvedDl || ($('setDir') && $('setDir').value) || '/data/downloads';
   var h = '';
   for (var i = 0; i < sorted.length; i++) {
     var s = sorted[i], used = Math.max(0, s.total - s.free);
     var pct = s.total > 0 ? Math.min(100, Math.round((used / s.total) * 100)) : 0;
     var tag = s.usb ? (s.total > 100 * 1024 * 1024 * 1024 ? 'EXT SSD' : 'USB') : 'INTERNO';
     var cls = s.usb ? (s.total > 100 * 1024 * 1024 * 1024 ? 'tag ssd' : 'tag tiny') : 'tag';
+    var isDlActive = s.usb ? (!!s.dl_id || rdir.indexOf(s.path) === 0) : (!s.usb && rdir.indexOf('/data') === 0);
+    var isSvActive = !!s.save_id;
     var badges = '<span class="' + cls + '">' + tag + '</span>';
-    if (s.save_id) badges += ' <span class="tag save">SAVES</span>';
-    if (s.dl_id) badges += ' <span class="tag ssd">DL</span>';
+    if (isSvActive) badges += ' <span class="tag save">SAVES</span>';
+    if (isDlActive) badges += ' <span class="tag ssd">DL</span>';
     var btns = '';
-    if (s.usb && s.total > 1024 * 1024 * 1024) {
-      btns = '<div class="disk-btns">' +
-             '<button class="btn sec sm" onclick="bindDlUsb(\'' + s.path + '\')">Usar p/ Downloads</button>' +
-             '<button class="btn sec sm" onclick="bindSvUsb(\'' + s.path + '\')">Usar p/ Saves</button></div>';
+    if (s.total > 1024 * 1024 * 1024) {
+      if (s.usb) {
+        btns = '<div class="disk-btns">' +
+               '<button class="btn ' + (isDlActive ? 'active-dl' : 'sec') + ' sm" onclick="bindDlUsb(\'' + s.path + '\')">' + (isDlActive ? 'Ativo p/ Downloads' : 'Usar p/ Downloads') + '</button>' +
+               '<button class="btn ' + (isSvActive ? 'active-disk' : 'sec') + ' sm" onclick="bindSvUsb(\'' + s.path + '\')">' + (isSvActive ? 'Ativo p/ Saves' : 'Usar p/ Saves') + '</button></div>';
+      } else {
+        btns = '<div class="disk-btns">' +
+               '<button class="btn ' + (isDlActive ? 'active-dl' : 'sec') + ' sm" onclick="setDlInternal(\'' + s.path + '/downloads\')">' + (isDlActive ? 'Ativo p/ Downloads' : 'Usar p/ Downloads') + '</button>' +
+               '<span class="disk-note">Saves: somente USB</span></div>';
+      }
+    } else if (s.usb) {
+      btns = '<div class="disk-btns"><span class="disk-note">Espa\u00e7o pequeno (&lt; 1 GB)</span></div>';
     }
     h += '<div class="disk' + (i === 0 ? ' best' : '') + '">' +
          '<div class="disk-head"><div>' + badges + '</div><span class="sub">' + pct + '% usado</span></div>' +
@@ -1000,6 +1118,18 @@ function installPkg(path, delAfter) {
   });
 }
 
+function setDlInternal(dir) {
+  httpReq('POST', '/api/settings', { default_dir: dir, clear_dl_usb: true }, function (st) {
+    if (st === 200) {
+      if ($('dlDir')) $('dlDir').value = dir;
+      if ($('setDir')) $('setDir').value = dir;
+      showToast('Downloads agora v\u00e3o para ' + dir + '!', 'ok');
+    } else {
+      showToast('Erro ao definir pasta interna.', 'err');
+    }
+    poll();
+  });
+}
 function bindDlUsb(root) {
   httpReq('POST', '/api/disks/bind-downloads', { usb_root: root, subpath: 'homebrew' }, function (st) {
     showToast(st === 200 ? ('Downloads vinculado a ' + root + '/homebrew!') : 'Erro ao vincular disco.', st === 200 ? 'ok' : 'err');
