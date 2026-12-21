@@ -221,6 +221,13 @@
   .chk { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #b7c8e6; cursor: pointer; }
   .chk input { width: auto; }
 
+  .sv-game { background: rgba(14,22,40,.92); border: 1px solid rgba(110,160,255,.16); border-radius: 16px; margin-bottom: 10px; overflow: hidden; }
+  .sv-game-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 18px; cursor: pointer; flex-wrap: wrap; }
+  .sv-game-head:hover { background: rgba(56,189,248,.06); }
+  .sv-slots { border-top: 1px solid rgba(110,160,255,.12); background: rgba(6,11,20,.55); padding: 8px 14px; }
+  .sv-slot { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid rgba(110,160,255,.08); flex-wrap: wrap; }
+  .sv-slot:last-child { border-bottom: 0; }
+  .sv-date { color: #93c5fd; font-weight: 600; }
   .item {
     background: rgba(14, 22, 40, .92);
     border: 1px solid rgba(110,160,255,.16);
@@ -1235,23 +1242,85 @@ function loadSaves() {
     renderSavesList();
   });
 }
+function fmtDate(sec) {
+  if (!sec || sec <= 0) return 'data desconhecida';
+  var d = new Date(sec * 1000);
+  function p2(v) { return (v < 10 ? '0' : '') + v; }
+  return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+}
+var openSaveGroups = {};
+function toggleSaveGroup(gk) {
+  openSaveGroups[gk] = !openSaveGroups[gk];
+  renderSavesList();
+}
 function renderSavesList() {
-  var q = ($('svSearch').value || '').toLowerCase(), box = $('savesList'), h = '', n = 0;
+  var q = ($('svSearch').value || '').toLowerCase(), box = $('savesList');
+  var groups = {}, order = [], totalSlots = 0;
   for (var i = 0; i < allSaves.length; i++) {
     var s = allSaves[i];
     if (svFilter !== 'all' && s.ps !== svFilter) continue;
     var label = ((s.game_name || '') + ' ' + s.title + ' ' + s.save).toLowerCase();
     if (q && label.indexOf(q) < 0) continue;
-    n++;
-    var zipUrl = '/api/saves/zip?ps=' + encodeURIComponent(s.ps) + '&uid=' + encodeURIComponent(s.uid) +
-                 '&title=' + encodeURIComponent(s.title) + '&save=' + encodeURIComponent(s.save);
-    h += '<div class="item"><div class="item-head"><div><div class="item-name">' + esc(s.game_name || s.title) +
-         '</div><div class="item-sub">' + s.ps.toUpperCase() + ' &bull; ' + esc(s.title) + ' &bull; ' + esc(s.save) + ' &bull; ' + s.files + ' arq. (' + fmtBytes(s.bytes) + ')</div></div>' +
-         (s.running ? '<span class="badge b-paused">Em execu\u00e7\u00e3o</span>' : '') + '</div>' +
-         '<div class="btns"><a class="btn sec sm" href="' + zipUrl + '" style="text-decoration:none;">Baixar .zip</a>' +
-         '<button class="btn warn sm" onclick="restoreSave(\'' + s.ps + '\',\'' + s.uid + '\',\'' + s.title + '\',\'' + s.save.replace(/'/g,"\\'") + '\')">Restaurar</button></div></div>';
+    totalSlots++;
+    var gk = s.ps + '|' + s.uid + '|' + s.title;
+    if (!groups[gk]) {
+      groups[gk] = {
+        key: gk, ps: s.ps, uid: s.uid, title: s.title,
+        game_name: s.game_name || '', running: !!s.running,
+        bytes: 0, latest: 0, slots: []
+      };
+      order.push(groups[gk]);
+    }
+    var g = groups[gk];
+    if (!g.game_name && s.game_name) g.game_name = s.game_name;
+    if (s.running) g.running = true;
+    g.bytes += (s.bytes || 0);
+    if ((s.updated_at || 0) > g.latest) g.latest = s.updated_at || 0;
+    g.slots.push(s);
   }
-  box.innerHTML = n ? h : '<div class="empty">Nenhum save encontrado no backup.</div>';
+  order.sort(function (a, b) {
+    if (b.latest !== a.latest) return b.latest - a.latest;
+    var an = (a.game_name || 'zzz' + a.title).toLowerCase();
+    var bn = (b.game_name || 'zzz' + b.title).toLowerCase();
+    return an < bn ? -1 : (an > bn ? 1 : 0);
+  });
+  if (!order.length) { box.innerHTML = '<div class="empty">Nenhum save encontrado no backup.</div>'; return; }
+  var h = '<div class="sub" style="margin-bottom:10px;">' + order.length + ' jogo(s) &bull; ' + totalSlots + ' save(s) no backup (ordenados do mais recente ao mais antigo)</div>';
+  for (var gi = 0; gi < order.length; gi++) {
+    var gr = order[gi];
+    gr.slots.sort(function (a, b) { return (b.updated_at || 0) - (a.updated_at || 0); });
+    var hasName = !!gr.game_name;
+    var isOpen = !!openSaveGroups[gr.key] || !!q;
+    var gkSafe = gr.key.replace(/'/g, "\\'");
+    var headTitle = hasName ? esc(gr.game_name) : esc(gr.title);
+    var subTag = (hasName ? ('<span class="tag">' + esc(gr.title) + '</span> ') : '<span class="tag tiny">N\u00e3o instalado / sem nome</span> ');
+    h += '<div class="sv-game">' +
+         '<div class="sv-game-head" onclick="toggleSaveGroup(\'' + gkSafe + '\')">' +
+         '<div><div class="item-name">' + headTitle +
+         ' <span class="tag ssd">' + gr.ps.toUpperCase() + '</span>' +
+         (gr.running ? ' <span class="badge b-paused">Em execu\u00e7\u00e3o</span>' : '') + '</div>' +
+         '<div class="item-sub" style="margin-top:5px;">' + subTag +
+         gr.slots.length + ' save(s) &bull; ' + fmtBytes(gr.bytes) +
+         ' &bull; <span class="sv-date">\u00daltimo: ' + fmtDate(gr.latest) + '</span></div></div>' +
+         '<button type="button" class="btn sec sm">' + (isOpen ? 'Ocultar saves' : ('Ver saves (' + gr.slots.length + ')')) + '</button></div>';
+    if (isOpen) {
+      h += '<div class="sv-slots">';
+      for (var si = 0; si < gr.slots.length; si++) {
+        var sl = gr.slots[si];
+        var zipUrl = '/api/saves/zip?ps=' + encodeURIComponent(sl.ps) + '&uid=' + encodeURIComponent(sl.uid) +
+                     '&title=' + encodeURIComponent(sl.title) + '&save=' + encodeURIComponent(sl.save);
+        h += '<div class="sv-slot">' +
+             '<div><div style="font-weight:600;font-size:13px;color:#edf4ff;">' + esc(sl.save) + '</div>' +
+             '<div class="item-sub">' + sl.files + ' arq. &bull; ' + fmtBytes(sl.bytes) + ' &bull; <span class="sv-date">' + fmtDate(sl.updated_at) + '</span></div></div>' +
+             '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+             '<a class="btn sec sm" href="' + zipUrl + '" style="text-decoration:none;">Baixar .zip</a>' +
+             '<button class="btn warn sm" onclick="restoreSave(\'' + sl.ps + '\',\'' + sl.uid + '\',\'' + sl.title + '\',\'' + sl.save.replace(/'/g,"\\'") + '\')">Restaurar</button></div></div>';
+      }
+      h += '</div>';
+    }
+    h += '</div>';
+  }
+  box.innerHTML = h;
 }
 function restoreSave(ps, uid, title, save) {
   if (!confirm('Restaurar o save de ' + title + ' (' + save + ')? Uma c\u00f3pia undo ser\u00e1 salva antes.')) return;

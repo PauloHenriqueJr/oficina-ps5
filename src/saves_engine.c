@@ -281,23 +281,23 @@ static void pending_remove(const char *uid, const char *title, int ps5) {
     }
 }
 
-static void resolve_game_name(const char *title, char *out, size_t out_sz) {
-    out[0] = '\0';
-    char p[MAX_PATH_LEN];
-    snprintf(p, sizeof(p), "/user/appmeta/%s/param.json", title);
+static bool try_read_param_json(const char *path, char *out, size_t out_sz) {
     size_t len = 0;
-    char *raw = read_file_alloc(p, &len);
-    if (raw) {
-        if (json_get_string(raw, "titleName", out, out_sz) == 0 && out[0]) { free(raw); return; }
-        free(raw);
-    }
-    snprintf(p, sizeof(p), "/user/appmeta/%s/param.sfo", title);
-    int fd = open(p, O_RDONLY);
-    if (fd < 0) return;
+    char *raw = read_file_alloc(path, &len);
+    if (!raw) return false;
+    bool ok = (json_get_string(raw, "titleName", out, out_sz) == 0 && out[0]);
+    free(raw);
+    return ok;
+}
+
+static bool try_read_param_sfo(const char *path, char *out, size_t out_sz) {
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) return false;
     unsigned char *buf = (unsigned char *)malloc(65536);
-    if (!buf) { close(fd); return; }
+    if (!buf) { close(fd); return false; }
     ssize_t n = read(fd, buf, 65536);
     close(fd);
+    bool ok = false;
     if (n >= 20 && buf[0] == 0x00 && buf[1] == 'P' && buf[2] == 'S' && buf[3] == 'F') {
         uint32_t koff = (uint32_t)buf[8] | ((uint32_t)buf[9] << 8) | ((uint32_t)buf[10] << 16) | ((uint32_t)buf[11] << 24);
         uint32_t voff = (uint32_t)buf[12] | ((uint32_t)buf[13] << 8) | ((uint32_t)buf[14] << 16) | ((uint32_t)buf[15] << 24);
@@ -314,11 +314,82 @@ static void resolve_game_name(const char *title, char *out, size_t out_sz) {
                 if (take >= out_sz) take = out_sz - 1;
                 memcpy(out, buf + voff + doff, take);
                 out[take] = '\0';
+                ok = (out[0] != '\0');
                 break;
             }
         }
     }
     free(buf);
+    return ok;
+}
+
+static void resolve_game_name(const char *title, const char *backup_tdir, char *out, size_t out_sz) {
+    out[0] = '\0';
+    static const char *const roots[] = {
+        "/user/appmeta/%s/param.json",
+        "/system_data/priv/appmeta/%s/param.json",
+        "/user/app/%s/sce_sys/param.json",
+        "/mnt/ext0/user/app/%s/sce_sys/param.json",
+        "/mnt/ext1/user/app/%s/sce_sys/param.json"
+    };
+    static const char *const sfo_roots[] = {
+        "/user/appmeta/%s/param.sfo",
+        "/system_data/priv/appmeta/%s/param.sfo",
+        "/user/app/%s/sce_sys/param.sfo"
+    };
+    char p[MAX_PATH_LEN];
+    for (size_t i = 0; i < sizeof(roots) / sizeof(roots[0]); i++) {
+        snprintf(p, sizeof(p), roots[i], title);
+        if (try_read_param_json(p, out, out_sz)) {
+            if (backup_tdir && backup_tdir[0]) {
+                snprintf(p, sizeof(p), "%s/.game_name", backup_tdir);
+                write_file_atomic(p, out, strlen(out));
+            }
+            return;
+        }
+    }
+    for (size_t i = 0; i < sizeof(sfo_roots) / sizeof(sfo_roots[0]); i++) {
+        snprintf(p, sizeof(p), sfo_roots[i], title);
+        if (try_read_param_sfo(p, out, out_sz)) {
+            if (backup_tdir && backup_tdir[0]) {
+                snprintf(p, sizeof(p), "%s/.game_name", backup_tdir);
+                write_file_atomic(p, out, strlen(out));
+            }
+            return;
+        }
+    }
+    /* Fallback to cached name saved in backup dir (keeps real name even after uninstalling game) */
+    if (backup_tdir && backup_tdir[0]) {
+        snprintf(p, sizeof(p), "%s/.game_name", backup_tdir);
+        size_t len = 0;
+        char *cached = read_file_alloc(p, &len);
+        if (cached) {
+            cached[strcspn(cached, "\r\n")] = '\0';
+            if (cached[0]) snprintf(out, out_sz, "%s", cached);
+            free(cached);
+        }
+    }
+}
+
+static int64_t save_dir_mtime(const char *sdir, const struct stat *dst_st) {
+    int64_t latest = dst_st ? (int64_t)dst_st->st_mtime : 0;
+    char sp[MAX_PATH_LEN];
+    snprintf(sp, sizeof(sp), "%s/.image_stamp", sdir);
+    struct stat st;
+    if (stat(sp, &st) == 0 && (int64_t)st.st_mtime > latest) latest = (int64_t)st.st_mtime;
+    DIR *d = opendir(sdir);
+    if (d) {
+        struct dirent *e;
+        int checked = 0;
+        while ((e = readdir(d)) != NULL && checked < 32) {
+            if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+            snprintf(sp, sizeof(sp), "%s/%s", sdir, e->d_name);
+            if (stat(sp, &st) == 0 && (int64_t)st.st_mtime > latest) latest = (int64_t)st.st_mtime;
+            checked++;
+        }
+        closedir(d);
+    }
+    return latest;
 }
 
 static void saves_cfg_save_locked(void) {
@@ -938,9 +1009,9 @@ void saves_list_json(char *out, size_t out_sz) {
             struct dirent *td;
             while ((td = readdir(titles)) != NULL) {
                 if (!is_title_valid(td->d_name)) continue;
-                char gname[160] = ""; resolve_game_name(td->d_name, gname, sizeof(gname));
-                char gesc[320]; json_escape(gesc, sizeof(gesc), gname);
                 char tdir[MAX_PATH_LEN]; snprintf(tdir, sizeof(tdir), "%s/%s", udir, td->d_name);
+                char gname[160] = ""; resolve_game_name(td->d_name, tdir, gname, sizeof(gname));
+                char gesc[320]; json_escape(gesc, sizeof(gesc), gname);
                 DIR *saves = opendir(tdir); if (!saves) continue;
                 struct dirent *sd;
                 while ((sd = readdir(saves)) != NULL) {
@@ -948,12 +1019,14 @@ void saves_list_json(char *out, size_t out_sz) {
                     char sdir[MAX_PATH_LEN]; snprintf(sdir, sizeof(sdir), "%s/%s", tdir, sd->d_name);
                     struct stat st; if (stat(sdir, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
                     unsigned files = 0; uint64_t bytes = 0; dir_stats_r(sdir, &files, &bytes);
+                    int64_t mtime = save_dir_mtime(sdir, &st);
                     char sesc[400]; json_escape(sesc, sizeof(sesc), sd->d_name);
                     int el = snprintf(out + pos, out_sz - pos,
                         "%s{\"ps\":\"%s\",\"uid\":\"%s\",\"title\":\"%s\",\"save\":\"%s\","
-                        "\"game_name\":\"%s\",\"files\":%u,\"bytes\":%llu,\"running\":%s}",
+                        "\"game_name\":\"%s\",\"files\":%u,\"bytes\":%llu,\"updated_at\":%lld,\"running\":%s}",
                         first ? "" : ",", ps[p], ud->d_name, td->d_name, sesc,
-                        gesc, files, (unsigned long long)bytes, is_title_active(td->d_name) ? "true" : "false");
+                        gesc, files, (unsigned long long)bytes, (long long)mtime,
+                        is_title_active(td->d_name) ? "true" : "false");
                     first = false;
                     if (el > 0 && pos + (size_t)el + 32 < out_sz) pos += (size_t)el;
                 }
