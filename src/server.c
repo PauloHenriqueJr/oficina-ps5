@@ -79,6 +79,8 @@ static void handle_get_status(int fd) {
     int ndisks = disks_scan(disks, MAX_DISKS);
     char resolved_dl[MAX_PATH_LEN];
     disks_resolve_dl_dir(resolved_dl, sizeof(resolved_dl));
+    char deb_pend[4096];
+    debrid_pending_json(deb_pend, sizeof(deb_pend));
 
     /* Detect USB port swap or missing target disk so user never downloads to the wrong place silently */
     char dl_warn[256] = "";
@@ -133,7 +135,7 @@ static void handle_get_status(int fd) {
         "{\"name\":\"" OFICINA_NAME "\",\"version\":\"" OFICINA_VERSION "\","
         "\"ip\":\"%s\",\"port\":%d,\"active_id\":%d,"
         "\"catch_active\":%s,\"catch_status\":\"%s\","
-        "\"resolved_dl_dir\":\"%s\",\"dl_disk_warning\":\"%s\",\"dl_disk_warning_kind\":\"%s\","
+        "\"resolved_dl_dir\":\"%s\",\"dl_disk_warning\":\"%s\",\"dl_disk_warning_kind\":\"%s\",\"debrid_pending\":%s,"
         "\"settings\":{\"lang\":\"%s\",\"default_dir\":\"%s\",\"dl_usb_id\":\"%s\",\"dl_subpath\":\"%s\","
         "\"default_conns_internal\":%d,\"default_conns_usb\":%d,"
         "\"default_insecure\":%s,\"auto_resume_on_start\":%s,"
@@ -141,7 +143,7 @@ static void handle_get_status(int fd) {
         "\"storage\":[",
         g_local_ip, OFICINA_PORT, (int)g_active_dl_id,
         catch_is_active() ? "true" : "false", catch_status_str(),
-        rd_esc, w_esc, dl_warn_kind, l_esc, dl_esc, g_settings.dl_usb_id, sub_esc,
+        rd_esc, w_esc, dl_warn_kind, deb_pend, l_esc, dl_esc, g_settings.dl_usb_id, sub_esc,
         g_settings.default_conns_internal, g_settings.default_conns_usb,
         g_settings.default_insecure ? "true" : "false",
         g_settings.auto_resume_on_start ? "true" : "false",
@@ -164,18 +166,22 @@ static void handle_get_status(int fd) {
         json_escape(d, MAX_PATH_LEN * 2, it->dir);
         json_escape(nm, MAX_NAME_LEN * 2, it->name);
         json_escape(err, MAX_ERR_LEN * 2, it->error);
+        char full_chk[MAX_PATH_LEN + MAX_NAME_LEN + 8];
+        snprintf(full_chk, sizeof(full_chk), "%s/%s", it->dir, it->name);
+        bool fexists = (it->state == DL_STATE_DONE && access(full_chk, F_OK) == 0);
         int el = snprintf(entry, 8192,
             "%s{\"id\":%d,\"url\":\"%s\",\"dir\":\"%s\",\"name\":\"%s\",\"error\":\"%s\","
             "\"state\":\"%s\",\"is_usb\":%s,\"accept_ranges\":%s,"
             "\"auto_install\":%s,\"delete_after_install\":%s,"
             "\"conns\":%d,\"active_conns\":%d,\"total_size\":%lld,\"downloaded\":%lld,"
-            "\"speed_bps\":%.1f,\"is_pkg\":%s}",
+            "\"speed_bps\":%.1f,\"is_pkg\":%s,\"file_exists\":%s}",
             i > 0 ? "," : "", it->id, u, d, nm, err, state_to_str(it->state),
             it->is_usb ? "true" : "false", it->accept_ranges ? "true" : "false",
             it->auto_install ? "true" : "false", it->delete_after_install ? "true" : "false",
             it->requested_conns, it->active_conns,
             (long long)it->total_size, (long long)it->downloaded, it->speed_bps,
-            ends_with_ci(it->name, ".pkg") ? "true" : "false");
+            ends_with_ci(it->name, ".pkg") ? "true" : "false",
+            fexists ? "true" : "false");
         if (el > 0 && pos + (size_t)el + 256 < cap) { memcpy(buf + pos, entry, (size_t)el); pos += (size_t)el; }
     }
 
@@ -253,16 +259,24 @@ static void handle_post_download(int fd, const char *body) {
     int conns = json_get_int(body, "conns", 0);
     bool insecure = json_get_bool(body, "insecure", g_settings.default_insecure);
     bool use_debrid = json_get_bool(body, "use_debrid", false);
+    bool only_cached = json_get_bool(body, "only_if_cached", false);
     bool auto_inst = json_get_bool(body, "auto_install", false);
     bool del_after = json_get_bool(body, "delete_after_install", false);
 
     if (use_debrid && debrid_has_key_for(provider)) {
         char out_url[MAX_URL_LEN] = "", out_name[MAX_NAME_LEN] = "", out_err[MAX_ERR_LEN] = "";
-        if (debrid_unrestrict(provider, url, out_url, sizeof(out_url), out_name, sizeof(out_name), out_err, sizeof(out_err)) != 0) {
+        bool queued_watch = false;
+        if (debrid_unrestrict_ex(provider, url, only_cached, dir, name, conns, insecure, auto_inst, del_after,
+                                 out_url, sizeof(out_url), out_name, sizeof(out_name),
+                                 &queued_watch, out_err, sizeof(out_err)) != 0) {
             char eesc[MAX_ERR_LEN * 2], resp[1024];
             json_escape(eesc, sizeof(eesc), out_err[0] ? out_err : "Falha no Debrid.");
             snprintf(resp, sizeof(resp), "{\"error\":\"%s\",\"code\":\"debrid_failed\"}", eesc);
             send_json(fd, 400, resp);
+            return;
+        }
+        if (queued_watch) {
+            send_json(fd, 200, "{\"ok\":true,\"queued_debrid\":true,\"message\":\"Acompanhando na nuvem do TorBox — o download iniciara automaticamente ao finalizar.\"}");
             return;
         }
         strncpy(url, out_url, sizeof(url) - 1);
@@ -336,6 +350,24 @@ static void handle_client(int fd) {
         }
     } else if (strcmp(method, "POST") == 0 && strcmp(target, "/api/downloads") == 0) {
         handle_post_download(fd, body);
+    } else if (strcmp(method, "POST") == 0 && strcmp(target, "/api/downloads/clear-done") == 0) {
+        int ids[MAX_DOWNLOADS], nc = 0;
+        pthread_mutex_lock(&g_mutex);
+        for (int i = 0; i < g_item_count; i++) {
+            if (g_items[i].state == DL_STATE_DONE || g_items[i].state == DL_STATE_CANCELLED) ids[nc++] = g_items[i].id;
+        }
+        pthread_mutex_unlock(&g_mutex);
+        for (int i = 0; i < nc; i++) dl_delete(ids[i], false);
+        send_json(fd, 200, "{\"ok\":true}");
+    } else if (strcmp(method, "POST") == 0 && strcmp(target, "/api/history/clear") == 0) {
+        pthread_mutex_lock(&g_mutex);
+        g_history_count = 0;
+        history_save_locked();
+        pthread_mutex_unlock(&g_mutex);
+        send_json(fd, 200, "{\"ok\":true}");
+    } else if (strcmp(method, "POST") == 0 && strcmp(target, "/api/debrid/pending/cancel") == 0) {
+        debrid_pending_cancel(json_get_int(body, "id", 0));
+        send_json(fd, 200, "{\"ok\":true}");
     } else if (strncmp(target, "/api/downloads/", 15) == 0) {
         int id = atoi(target + 15);
         const char *sub = strchr(target + 15, '/');

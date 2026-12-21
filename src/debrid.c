@@ -78,10 +78,173 @@ static void format_debrid_error(const char *label, const char *raw_err, int stat
     snprintf(out_err, out_err_sz, "%s respondeu HTTP %d.", label, status);
 }
 
+#define MAX_TB_WATCH 8
+typedef struct {
+    bool active;
+    int  id;
+    int  web_id;
+    char state[64];
+    int  progress;
+    char dir[MAX_PATH_LEN];
+    char name[MAX_NAME_LEN];
+    int  conns;
+    bool insecure, auto_install, delete_after;
+    volatile int cancel_req;
+} TorboxWatch;
+
+static TorboxWatch g_tb_watch[MAX_TB_WATCH];
+static int g_tb_next_wid = 1;
+
+void debrid_pending_json(char *out, size_t out_sz) {
+    pthread_mutex_lock(&g_mutex);
+    size_t pos = (size_t)snprintf(out, out_sz, "[");
+    bool first = true;
+    for (int i = 0; i < MAX_TB_WATCH; i++) {
+        if (!g_tb_watch[i].active) continue;
+        char nesc[MAX_NAME_LEN * 2], sesc[128];
+        json_escape(nesc, sizeof(nesc), g_tb_watch[i].name[0] ? g_tb_watch[i].name : "Preparando no TorBox...");
+        json_escape(sesc, sizeof(sesc), g_tb_watch[i].state);
+        int el = snprintf(out + pos, out_sz - pos,
+            "%s{\"id\":%d,\"web_id\":%d,\"name\":\"%s\",\"state\":\"%s\",\"progress\":%d}",
+            first ? "" : ",", g_tb_watch[i].id, g_tb_watch[i].web_id, nesc, sesc, g_tb_watch[i].progress);
+        first = false;
+        if (el > 0 && pos + (size_t)el + 8 < out_sz) pos += (size_t)el;
+    }
+    snprintf(out + pos, out_sz - pos, "]");
+    pthread_mutex_unlock(&g_mutex);
+}
+
+void debrid_pending_cancel(int watch_id) {
+    pthread_mutex_lock(&g_mutex);
+    for (int i = 0; i < MAX_TB_WATCH; i++) {
+        if (g_tb_watch[i].active && g_tb_watch[i].id == watch_id) g_tb_watch[i].cancel_req = 1;
+    }
+    pthread_mutex_unlock(&g_mutex);
+}
+
+static void *torbox_watch_thread(void *arg) {
+    int slot = *(int *)arg;
+    free(arg);
+    char *resp = (char *)malloc(32768);
+    char *url = (char *)malloc(1024);
+    if (!resp || !url) {
+        free(resp); free(url);
+        pthread_mutex_lock(&g_mutex); g_tb_watch[slot].active = false; pthread_mutex_unlock(&g_mutex);
+        return NULL;
+    }
+    int web_id = 0;
+    pthread_mutex_lock(&g_mutex); web_id = g_tb_watch[slot].web_id; pthread_mutex_unlock(&g_mutex);
+
+    for (int att = 0; att < 180 && g_running; att++) {
+        usleep(5000 * 1000);
+        pthread_mutex_lock(&g_mutex);
+        bool creq = (g_tb_watch[slot].cancel_req != 0);
+        char key[256]; snprintf(key, sizeof(key), "%s", g_debrid.torbox_key);
+        pthread_mutex_unlock(&g_mutex);
+        if (creq || !key[0]) break;
+
+        snprintf(url, 1024, "https://api.torbox.app/v1/api/webdl/mylist?id=%d", web_id);
+        int status = 0;
+        if (http_get_text(url, key, resp, 32768, &status) != 0 || status != 200) continue;
+
+        char st[64] = "", nm[MAX_NAME_LEN] = "";
+        json_get_string(resp, "download_state", st, sizeof(st));
+        json_get_string(resp, "name", nm, sizeof(nm));
+        int pct = json_get_int(resp, "progress", 0);
+        if (pct > 0 && pct <= 1) pct = 100;
+        bool fin = json_get_bool(resp, "download_finished", false);
+        bool cached = json_get_bool(resp, "cached", false);
+
+        pthread_mutex_lock(&g_mutex);
+        if (st[0]) snprintf(g_tb_watch[slot].state, sizeof(g_tb_watch[slot].state), "%s", st);
+        if (nm[0] && !g_tb_watch[slot].name[0]) snprintf(g_tb_watch[slot].name, sizeof(g_tb_watch[slot].name), "%s", nm);
+        g_tb_watch[slot].progress = pct;
+        pthread_mutex_unlock(&g_mutex);
+
+        if (strcasestr(st, "fail") || strcasestr(st, "error")) {
+            log_msg("debrid", "torbox watch wid=%d failed (%s)", web_id, st);
+            ps5_notify("TorBox falhou", st, false);
+            break;
+        }
+        if (fin || cached || strcasecmp(st, "cached") == 0 || strcasecmp(st, "completed") == 0) {
+            char dl_url[MAX_URL_LEN] = "";
+            snprintf(url, 1024, "https://api.torbox.app/v1/api/webdl/requestdl?token=%s&web_id=%d", key, web_id);
+            if (http_get_text(url, NULL, resp, 32768, &status) != 0 || status != 200 ||
+                json_get_string(resp, "data", dl_url, sizeof(dl_url)) != 0 || strncmp(dl_url, "http", 4) != 0) {
+                snprintf(url, 1024, "https://api.torbox.app/v1/api/webdl/requestdl?token=%s&web_id=%d&file_id=0", key, web_id);
+                http_get_text(url, NULL, resp, 32768, &status);
+                json_get_string(resp, "data", dl_url, sizeof(dl_url));
+            }
+            if (strncmp(dl_url, "http", 4) == 0) {
+                TorboxWatch wcopy;
+                pthread_mutex_lock(&g_mutex); wcopy = g_tb_watch[slot]; pthread_mutex_unlock(&g_mutex);
+                char final_nm[MAX_NAME_LEN]; snprintf(final_nm, sizeof(final_nm), "%s", wcopy.name[0] ? wcopy.name : nm);
+                if (!final_nm[0]) extract_filename_from_url(dl_url, final_nm, sizeof(final_nm));
+                dl_add(dl_url, wcopy.dir, final_nm, "", wcopy.conns, wcopy.insecure, wcopy.auto_install, wcopy.delete_after);
+                log_msg("debrid", "torbox watch wid=%d ready -> queued download %s", web_id, final_nm);
+                ps5_notify("TorBox pronto!", final_nm, false);
+            }
+            break;
+        }
+    }
+    free(resp); free(url);
+    pthread_mutex_lock(&g_mutex); g_tb_watch[slot].active = false; pthread_mutex_unlock(&g_mutex);
+    return NULL;
+}
+
+static bool start_torbox_watch(int web_id, const char *init_state, const char *dir, const char *name,
+                               int conns, bool insecure, bool auto_install, bool delete_after) {
+    pthread_mutex_lock(&g_mutex);
+    int slot = -1;
+    for (int i = 0; i < MAX_TB_WATCH; i++) if (!g_tb_watch[i].active) { slot = i; break; }
+    if (slot < 0) { pthread_mutex_unlock(&g_mutex); return false; }
+    memset(&g_tb_watch[slot], 0, sizeof(TorboxWatch));
+    g_tb_watch[slot].active = true;
+    g_tb_watch[slot].id = g_tb_next_wid++;
+    g_tb_watch[slot].web_id = web_id;
+    snprintf(g_tb_watch[slot].state, sizeof(g_tb_watch[slot].state), "%s", init_state && init_state[0] ? init_state : "downloading");
+    if (dir) snprintf(g_tb_watch[slot].dir, sizeof(g_tb_watch[slot].dir), "%s", dir);
+    if (name) snprintf(g_tb_watch[slot].name, sizeof(g_tb_watch[slot].name), "%s", name);
+    g_tb_watch[slot].conns = conns;
+    g_tb_watch[slot].insecure = insecure;
+    g_tb_watch[slot].auto_install = auto_install;
+    g_tb_watch[slot].delete_after = delete_after;
+    pthread_mutex_unlock(&g_mutex);
+
+    int *arg = (int *)malloc(sizeof(int));
+    if (!arg) { pthread_mutex_lock(&g_mutex); g_tb_watch[slot].active = false; pthread_mutex_unlock(&g_mutex); return false; }
+    *arg = slot;
+    pthread_t th;
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, WORKER_STACK_SZ);
+    pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+    if (pthread_create(&th, &attr, torbox_watch_thread, arg) != 0) {
+        free(arg);
+        pthread_mutex_lock(&g_mutex); g_tb_watch[slot].active = false; pthread_mutex_unlock(&g_mutex);
+        pthread_attr_destroy(&attr);
+        return false;
+    }
+    pthread_attr_destroy(&attr);
+    return true;
+}
+
 int debrid_unrestrict(const char *provider, const char *link,
                       char *out_url, size_t out_url_sz,
                       char *out_name, size_t out_name_sz,
                       char *out_err, size_t out_err_sz) {
+    return debrid_unrestrict_ex(provider, link, false, "", "", 0, true, false, false,
+                                out_url, out_url_sz, out_name, out_name_sz, NULL, out_err, out_err_sz);
+}
+
+int debrid_unrestrict_ex(const char *provider, const char *link, bool only_if_cached,
+                         const char *dir, const char *name, int conns, bool insecure,
+                         bool auto_install, bool delete_after,
+                         char *out_url, size_t out_url_sz,
+                         char *out_name, size_t out_name_sz,
+                         bool *out_queued_watch,
+                         char *out_err, size_t out_err_sz) {
+    if (out_queued_watch) *out_queued_watch = false;
     out_url[0] = out_name[0] = out_err[0] = '\0';
     if (!provider || !provider[0]) provider = g_debrid.active_provider;
     if (!link || !link[0]) { snprintf(out_err, out_err_sz, "Informe um link."); return -1; }
@@ -122,14 +285,15 @@ int debrid_unrestrict(const char *provider, const char *link,
         format_debrid_error("Premiumize", raw_err, status, out_err, out_err_sz); rc = -1;
     } else if (strcmp(provider, "torbox") == 0) {
         if (!g_debrid.torbox_key[0]) { snprintf(out_err, out_err_sz, "Configure a API key do TorBox em Ajustes."); goto done; }
-        snprintf(body, 4608, "link=%s", enc);
+        snprintf(body, 4608, only_if_cached ? "link=%s&add_only_if_cached=true" : "link=%s", enc);
         rc = http_post_form("https://api.torbox.app/v1/api/webdl/createwebdownload", g_debrid.torbox_key,
                             "application/x-www-form-urlencoded", body, resp, 32768, &status);
         char c_err[256] = "";
         if (json_get_string(resp, "detail", c_err, sizeof(c_err)) != 0 || !c_err[0]) {
             json_get_string(resp, "error", c_err, sizeof(c_err));
         }
-        log_msg("debrid", "torbox create status=%d rc=%d detail='%.120s'", status, rc, c_err);
+        log_msg("debrid", "torbox create status=%d rc=%d only_cached=%d detail='%.120s'",
+                status, rc, only_if_cached ? 1 : 0, c_err);
         if (rc == 0 && status == 200) {
             int wid = json_get_int(resp, "webdownload_id", -1);
             if (wid < 0) wid = json_get_int(resp, "id", -1);
@@ -148,17 +312,14 @@ int debrid_unrestrict(const char *provider, const char *link,
                 }
                 log_msg("debrid", "torbox requestdl(imm) wid=%d status=%d detail='%.120s'", wid, status, r_err);
 
-                /* 2) Poll mylist briefly while TorBox prepares/caches the web download */
+                /* 2) Quick check in mylist; if still preparing and allowed, watch in background */
                 char state[64] = "";
                 bool ready = false;
-                for (int att = 0; att < 10; att++) {
+                for (int att = 0; att < 3; att++) {
                     usleep(1500 * 1000);
                     snprintf(body, 4608, "https://api.torbox.app/v1/api/webdl/mylist?id=%d", wid);
                     int mstatus = 0;
-                    if (http_get_text(body, g_debrid.torbox_key, resp, 32768, &mstatus) != 0 || mstatus != 200) {
-                        log_msg("debrid", "torbox mylist wid=%d status=%d", wid, mstatus);
-                        continue;
-                    }
+                    if (http_get_text(body, g_debrid.torbox_key, resp, 32768, &mstatus) != 0 || mstatus != 200) continue;
                     state[0] = '\0';
                     json_get_string(resp, "download_state", state, sizeof(state));
                     bool fin = json_get_bool(resp, "download_finished", false);
@@ -168,7 +329,7 @@ int debrid_unrestrict(const char *provider, const char *link,
                         ready = true;
                         break;
                     }
-                    if (strcasestr(state, "fail") || strcasestr(state, "error") || strcasestr(state, "stalled")) {
+                    if (strcasestr(state, "fail") || strcasestr(state, "error")) {
                         snprintf(out_err, out_err_sz, "O TorBox falhou ao preparar o arquivo (estado: %s). Use 'Baixar sem Debrid'.", state);
                         rc = -1; goto done;
                     }
@@ -181,7 +342,6 @@ int debrid_unrestrict(const char *provider, const char *link,
                         if (!out_name[0]) extract_filename_from_url(out_url, out_name, out_name_sz);
                         rc = 0; goto done;
                     }
-                    /* Fallback with file_id=0 */
                     snprintf(body, 4608, "https://api.torbox.app/v1/api/webdl/requestdl?token=%s&web_id=%d&file_id=0",
                              g_debrid.torbox_key, wid);
                     if (http_get_text(body, NULL, resp, 32768, &status) == 0 && status == 200 &&
@@ -189,19 +349,24 @@ int debrid_unrestrict(const char *provider, const char *link,
                         if (!out_name[0]) extract_filename_from_url(out_url, out_name, out_name_sz);
                         rc = 0; goto done;
                     }
-                    char r2_err[256] = "";
-                    if (json_get_string(resp, "detail", r2_err, sizeof(r2_err)) != 0 || !r2_err[0]) {
-                        json_get_string(resp, "error", r2_err, sizeof(r2_err));
-                    }
-                    log_msg("debrid", "torbox requestdl(final) wid=%d status=%d detail='%.120s'", wid, status, r2_err);
-                    format_debrid_error("TorBox", r2_err, status, out_err, out_err_sz);
+                    format_debrid_error("TorBox", r_err, status, out_err, out_err_sz);
                     rc = -1; goto done;
                 }
-                snprintf(out_err, out_err_sz,
-                         "O TorBox ainda esta baixando este arquivo na nuvem (estado: %s). Aguarde finalizar no TorBox e tente novamente, ou use 'Baixar sem Debrid'.",
-                         state[0] ? state : "preparando");
+                if (only_if_cached) {
+                    snprintf(out_err, out_err_sz, "Este arquivo nao esta em cache no TorBox (nenhum slot foi usado). Desmarque 'So em cache' ou use 'Baixar sem Debrid'.");
+                    rc = -1; goto done;
+                }
+                if (start_torbox_watch(wid, state, dir, name, conns, insecure, auto_install, delete_after)) {
+                    if (out_queued_watch) *out_queued_watch = true;
+                    rc = 0; goto done;
+                }
+                snprintf(out_err, out_err_sz, "TorBox preparando na nuvem (estado: %s). Tente novamente em instantes.", state[0] ? state : "downloading");
                 rc = -1; goto done;
             }
+        }
+        if (only_if_cached && c_err[0] && (strcasestr(c_err, "cache") || status == 404)) {
+            snprintf(out_err, out_err_sz, "Este arquivo nao esta em cache no TorBox (nenhum slot foi usado). Use 'Baixar sem Debrid'.");
+            rc = -1; goto done;
         }
         format_debrid_error("TorBox", c_err, status, out_err, out_err_sz); rc = -1;
     } else {

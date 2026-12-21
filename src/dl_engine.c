@@ -1182,7 +1182,7 @@ static void extract_usb_root(const char *dir, char *out, size_t out_sz) {
 static void maybe_auto_install(const char *final_path, bool auto_inst, bool del_after) {
     if (!auto_inst || !ends_with_ci(final_path, ".pkg")) return;
     char err[256] = "";
-    if (pkg_enqueue(final_path, del_after, err, sizeof(err)) == 0) {
+    if (pkg_enqueue(final_path, del_after, err, sizeof(err)) >= 0) {
         log_msg("pkg", "auto-enqueued %s (delete_after=%d)", final_path, del_after ? 1 : 0);
     } else {
         log_msg("pkg", "auto-enqueue failed for %s: %s", final_path, err);

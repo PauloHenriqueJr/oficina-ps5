@@ -410,7 +410,10 @@
     <div id="diskWarnDl" class="warn-box hide" style="margin:0 0 14px;"></div>
     <div class="card">
       <label for="dlUrl">Link direto ou p&aacute;gina (HTTP / HTTPS)</label>
-      <input id="dlUrl" type="url" placeholder="https://servidor.com/jogo.pkg">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input id="dlUrl" type="url" placeholder="https://servidor.com/jogo.pkg" style="flex:1;" onkeydown="if(event.keyCode===13)addDownload(false)">
+        <button type="button" class="btn sec sm" onclick="$('dlUrl').value='';$('dlName').value='';$('dlUrl').focus();">Limpar</button>
+      </div>
       <div class="row">
         <div class="col">
           <label for="dlDir">Pasta de destino</label>
@@ -434,7 +437,8 @@
       </div>
       <div class="row">
         <label class="chk"><input type="checkbox" id="dlInsecure" checked> Ignorar erro SSL</label>
-        <label class="chk"><input type="checkbox" id="dlUseDebrid"> <span id="dlDebridLbl">Usar Debrid</span></label>
+        <label class="chk"><input type="checkbox" id="dlUseDebrid" onchange="toggleOnlyCached()"> <span id="dlDebridLbl">Usar Debrid</span></label>
+        <label class="chk hide" id="dlOnlyCachedWrap"><input type="checkbox" id="dlOnlyCached" checked> S&oacute; se estiver em cache (TorBox)</label>
         <label class="chk"><input type="checkbox" id="dlAutoInstall"> Instalar PKG ao concluir</label>
         <label class="chk"><input type="checkbox" id="dlDelAfter"> Apagar .pkg ap&oacute;s instalar</label>
       </div>
@@ -444,10 +448,12 @@
       </div>
       <div id="debridFallback" class="err-banner hide"></div>
     </div>
+    <div id="debPendingBox"></div>
     <div id="pkgBox"></div>
+    <div id="dlBar"></div>
     <div id="dlList"></div>
     <div class="card" id="historyCard">
-      <div class="card-title">Hist&oacute;rico recente</div>
+      <div class="card-title"><span>Hist&oacute;rico recente</span><button class="btn sec sm" onclick="clearHistory()">Limpar hist&oacute;rico</button></div>
       <div id="historyList"></div>
     </div>
   </section>
@@ -1006,6 +1012,7 @@ function poll() {
 
     $('catchBanner').className = d.catch_active ? 'card' : 'card hide';
     renderStorage(d.storage || [], d.resolved_dl_dir || '');
+    renderDebridPending(d.debrid_pending || []);
     renderDownloads(d.downloads || []);
     renderHistory(d.history || []);
     renderPkgJobs(d.pkg_jobs || []);
@@ -1109,8 +1116,71 @@ function renderStorage(list, resolvedDl) {
   checkLowSpace();
 }
 
+function toggleOnlyCached() {
+  var w = $('dlOnlyCachedWrap');
+  if (w) w.className = ($('dlUseDebrid') && $('dlUseDebrid').checked) ? 'chk' : 'chk hide';
+}
+function renderDebridPending(list) {
+  var box = $('debPendingBox'); if (!box) return;
+  if (!list.length) { box.innerHTML = ''; return; }
+  var h = '<div class="card" style="border-color:rgba(56,189,248,.38);background:rgba(12,26,48,.92);"><div class="card-title"><span>Preparando na nuvem do TorBox</span></div>';
+  for (var i = 0; i < list.length; i++) {
+    var it = list[i], pct = Math.max(0, Math.min(100, it.progress || 0));
+    h += '<div class="item" style="margin-bottom:8px;"><div class="item-head"><div class="item-name">' + esc(it.name) + '</div>' +
+         '<button class="btn warn sm" onclick="httpReq(\'POST\',\'/api/debrid/pending/cancel\',{id:' + it.id + '},poll)">Cancelar</button></div>' +
+         '<div class="stats"><span>Estado: ' + esc(it.state || 'downloading') + '</span><span>' + (pct > 0 ? (pct + '%') : 'aguardando...') + '</span></div>' +
+         '<div class="bar"><i style="width:' + (pct > 0 ? pct : 15) + '%"></i></div></div>';
+  }
+  box.innerHTML = h + '</div>';
+}
+var lastDlList = [];
+function clearDoneDownloads() {
+  httpReq('POST', '/api/downloads/clear-done', {}, function (st) {
+    showToast(st === 200 ? 'Conclu\u00eddos removidos da lista.' : 'Erro ao limpar.', st === 200 ? 'ok' : 'err');
+    poll();
+  });
+}
+function pauseAllDownloads() {
+  for (var i = 0; i < lastDlList.length; i++) {
+    var s = lastDlList[i].state;
+    if (s === 'downloading' || s === 'probing' || s === 'queued') dlAct(lastDlList[i].id, 'pause');
+  }
+}
+function resumeAllDownloads() {
+  for (var i = 0; i < lastDlList.length; i++) {
+    if (lastDlList[i].state === 'paused') dlAct(lastDlList[i].id, 'resume');
+  }
+}
+function clearHistory() {
+  if (!confirm('Limpar o hist\u00f3rico recente de downloads?')) return;
+  httpReq('POST', '/api/history/clear', {}, function (st) {
+    showToast(st === 200 ? 'Hist\u00f3rico limpo!' : 'Erro ao limpar hist\u00f3rico.', st === 200 ? 'ok' : 'err');
+    poll();
+  });
+}
 function renderDownloads(list) {
-  var el = $('dlList');
+  lastDlList = list || [];
+  var el = $('dlList'), bar = $('dlBar');
+  var nAct = 0, nPau = 0, nDone = 0, nErr = 0;
+  for (var c = 0; c < list.length; c++) {
+    var cs = list[c].state;
+    if (cs === 'downloading' || cs === 'probing' || cs === 'queued') nAct++;
+    else if (cs === 'paused') nPau++;
+    else if (cs === 'done' || cs === 'cancelled') nDone++;
+    else if (cs === 'error') nErr++;
+  }
+  if (bar) {
+    if (!list.length) { bar.innerHTML = ''; }
+    else {
+      var ab = '';
+      if (nAct > 0) ab += '<button class="btn warn sm" onclick="pauseAllDownloads()">Pausar todos</button>';
+      if (nPau > 0) ab += '<button class="btn sm" onclick="resumeAllDownloads()">Retomar pausados</button>';
+      if (nDone > 0) ab += '<button class="btn sec sm" onclick="clearDoneDownloads()">Limpar conclu\u00eddos (' + nDone + ')</button>';
+      bar.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 12px;">' +
+                      '<span class="sub">' + nAct + ' ativo(s) &bull; ' + nPau + ' pausado(s) &bull; ' + nDone + ' conclu\u00eddo(s)' + (nErr ? (' &bull; ' + nErr + ' erro(s)') : '') + '</span>' +
+                      '<div class="btns" style="margin-top:0;">' + ab + '</div></div>';
+    }
+  }
   if (!list.length) { el.innerHTML = '<div class="card empty">Nenhum download na fila.</div>'; return; }
   var h = '';
   for (var i = list.length - 1; i >= 0; i--) {
@@ -1119,14 +1189,21 @@ function renderDownloads(list) {
     if (it.state === 'downloading' || it.state === 'probing' || it.state === 'queued') btns += '<button class="btn warn sm" onclick="dlAct(' + it.id + ',\'pause\')">Pausar</button>';
     if (it.state === 'paused') btns += '<button class="btn sm" onclick="dlAct(' + it.id + ',\'resume\')">Retomar</button>';
     if (it.state === 'error' || it.state === 'cancelled') btns += '<button class="btn sm" onclick="dlAct(' + it.id + ',\'retry\')">Tentar novamente</button>';
-    if (it.state === 'done' && it.is_pkg) {
+    if (it.state === 'done' && it.is_pkg && it.file_exists) {
       var full = (it.dir + '/' + it.name).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
       btns += '<button class="btn ok sm" onclick="installPkg(\'' + full + '\',false)">Instalar PKG</button>';
     }
-    btns += '<button class="btn err sm" onclick="dlDel(' + it.id + ',' + (it.state === 'done' ? 0 : 1) + ')">' + (it.state === 'done' ? 'Remover' : 'Cancelar / Apagar') + '</button>';
+    if (it.state === 'done') {
+      btns += '<button class="btn sec sm" onclick="dlDel(' + it.id + ',0)">Remover</button>';
+      if (it.file_exists) btns += '<button class="btn err sm" onclick="if(confirm(\'Apagar o arquivo do disco?\'))dlDel(' + it.id + ',1)">Apagar arquivo</button>';
+    } else {
+      btns += '<button class="btn err sm" onclick="dlDel(' + it.id + ',1)">Cancelar / Apagar</button>';
+    }
     var stxt = it.state === 'downloading' ? (fmtSpeed(it.speed_bps) + ' \u2022 ETA ' + fmtEta(rem, it.speed_bps)) : '';
+    var doneTag = (it.state === 'done' && !it.file_exists) ? '<span class="badge b-usb">' + (it.auto_install && it.delete_after_install ? 'Instalado e apagado' : 'Arquivo apagado') + '</span>' : '';
     h += '<div class="item"><div class="item-head"><div><div class="item-name">' + esc(it.name) + '</div><div class="item-sub">' + esc(it.dir) + '</div></div>' +
          '<div class="badges"><span class="badge b-' + it.state + '">' + (STATE_LBL[it.state] || it.state) + '</span>' +
+         doneTag +
          (it.is_usb ? '<span class="badge b-usb">USB</span>' : '') +
          (it.active_conns > 0 ? '<span class="badge b-conn">' + it.active_conns + ' conn</span>' : '') + '</div></div>' +
          '<div class="stats"><span>' + fmtBytes(it.downloaded) + ' / ' + fmtBytes(it.total_size) + ' (' + pct.toFixed(1) + '%)</span><span>' + stxt + '</span></div>' +
@@ -1158,7 +1235,8 @@ function renderHistory(list) {
   var h = '';
   for (var i = 0; i < Math.min(list.length, 15); i++) {
     var it = list[i];
-    h += '<div class="file-row"><span>' + esc(it.name) + (it.installed ? ' <span class="tag save">INSTALADO</span>' : '') + '</span><span class="sub">' + fmtBytes(it.size) + '</span></div>';
+    h += '<div class="file-row"><span>' + esc(it.name) + (it.installed ? ' <span class="tag save">INSTALADO</span>' : '') +
+         '</span><span class="sub">' + fmtBytes(it.size) + (it.finished_at ? (' &bull; ' + fmtDate(it.finished_at)) : '') + '</span></div>';
   }
   box.innerHTML = h;
 }
@@ -1178,12 +1256,14 @@ function addDownload(forceDirect) {
   var payload = {
     url: url, dir: $('dlDir').value || '', name: $('dlName').value || '',
     conns: parseInt($('dlConns').value, 10) || 0, insecure: $('dlInsecure').checked,
-    use_debrid: forceDirect ? false : $('dlUseDebrid').checked, debrid_provider: $('debProvider').value,
+    use_debrid: forceDirect ? false : $('dlUseDebrid').checked,
+    only_if_cached: $('dlOnlyCached') ? $('dlOnlyCached').checked : false,
+    debrid_provider: $('debProvider').value,
     auto_install: $('dlAutoInstall').checked, delete_after_install: $('dlDelAfter').checked
   };
   httpReq('POST', '/api/downloads', payload, function (st, txt) {
+    var j = {}; try { j = JSON.parse(txt); } catch (e) {}
     if (st !== 200) {
-      var j = {}; try { j = JSON.parse(txt); } catch (e) {}
       var err = j.error || 'Erro ao adicionar.';
       showToast(err, 'err');
       if (j.code === 'debrid_failed') {
@@ -1194,7 +1274,8 @@ function addDownload(forceDirect) {
     }
     $('dlUrl').value = ''; $('dlName').value = '';
     if (forceDirect) $('dlUseDebrid').checked = false;
-    showToast('Download adicionado!', 'ok'); poll();
+    toggleOnlyCached();
+    showToast(j.queued_debrid ? 'Acompanhando na nuvem do TorBox!' : 'Download adicionado!', 'ok'); poll();
   });
 }
 
