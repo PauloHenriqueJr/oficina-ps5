@@ -4,7 +4,7 @@
 
 Central tudo-em-um para PlayStation 5 desbloqueado: downloads rápidos, instalador de FPKG, backup e restauração de saves PS4/PS5 e gerenciador de arquivos em um único painel nativo.
 
-**Versão estável atual:** `v1.0.0` (`stable`) • Veja o [CHANGELOG.md](CHANGELOG.md) para detalhes completos.
+**Versão estável atual:** `v1.0.1` (`stable`) • Veja o [CHANGELOG.md](CHANGELOG.md) para detalhes completos.
 
 </div>
 

@@ -8,6 +8,17 @@ Política de versões:
 
 ---
 
+## [1.0.1] — Stable (2026-12-21)
+
+### Notificações de saves mais claras (nos 8 idiomas)
+- **Ao abrir um jogo:** `Oficina • Save protegido` → `<Nome do jogo> (salva ao fechar)` (continua respeitando o *Modo discreto* em *Ajustes*).
+- **Ao concluir o backup:** exibe o **nome real do jogo** atualizado em vez de apenas o contador genérico:
+  - 1 jogo alterado: `Oficina • Save atualizado` → `ASTRO BOT`
+  - Vários jogos alterados: `Oficina • Saves atualizados` → `ASTRO BOT +2 jogos`
+- O resumo detalhado (`Salvos / Iguais / Falhas`) continua visível na aba **Saves** do painel.
+
+---
+
 ## [1.0.0] — Stable (2026-12-21)
 
 Primeira versão estável consolidada do **Oficina** — central tudo-em-um para PlayStation 5 desbloqueado (porta `8136`, atalho nativo `OFIC00001`).

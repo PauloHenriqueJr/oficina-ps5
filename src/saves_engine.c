@@ -268,10 +268,15 @@ static void pending_defer(const char *uid, const char *title, int ps5) {
     char gname[160] = "";
     resolve_game_name(title, NULL, gname, sizeof(gname));
     const char *label = gname[0] ? gname : title;
-    ps5_notify(tr_lang("Oficina • Backup adiado", "Oficina • Backup deferred", "Oficina • Copia pospuesta",
-                       "Oficina • Sauvegarde différée", "Oficina • Backup verschoben",
-                       "Oficina • Backup rinviato", "Oficina • バックアップ延期", "Oficina • 备份已推迟"), label, true);
-    log_msg("saves", "deferred %s (%s, game active)", label, title);
+    char body[256];
+    snprintf(body, sizeof(body), "%s (%s)", label,
+             tr_lang("salva ao fechar", "saves on close", "guarda al cerrar", "sauve à la fermeture",
+                     "sichert beim Schließen", "salva alla chiusura", "終了時に保存", "关闭后保存"));
+    ps5_notify(tr_lang("Oficina • Save protegido", "Oficina • Save protected", "Oficina • Partida protegida",
+                       "Oficina • Sauvegarde protégée", "Oficina • Spielstand geschützt",
+                       "Oficina • Salvataggio protetto", "Oficina • セーブ保護中", "Oficina • 存档已保护"),
+               body, true);
+    log_msg("saves", "protected %s (%s, game active)", label, title);
 }
 
 static void pending_remove(const char *uid, const char *title, int ps5) {
@@ -725,6 +730,9 @@ static void run_backup_pass(void) {
     cleanup_stale_mount();
 
     int copied = 0, unchanged = 0, failed = 0;
+    int updated_games = 0;
+    char updated_ids[32][16];
+    char first_game_name[160] = "";
     DIR *users = opendir(HOME_ROOT);
     if (users && !g_sv_mount_stuck) {
         struct dirent *ud;
@@ -742,6 +750,7 @@ static void run_backup_pass(void) {
                     char tdir[MAX_PATH_LEN]; snprintf(tdir, sizeof(tdir), "%s/%s", root, te->d_name);
                     DIR *sd = opendir(tdir);
                     if (!sd) continue;
+                    int title_copied_before = copied;
                     struct dirent *se;
                     while ((se = readdir(sd)) != NULL && g_running && !g_sv_paused && !g_sv_mount_stuck) {
                         if (se->d_name[0] == '.') continue;
@@ -751,6 +760,25 @@ static void run_backup_pass(void) {
                                          ps5, buf, &copied, &unchanged, &failed);
                     }
                     closedir(sd);
+                    if (copied > title_copied_before) {
+                        bool seen = false;
+                        int chk = (updated_games < 32) ? updated_games : 32;
+                        for (int k = 0; k < chk; k++) {
+                            if (strcmp(updated_ids[k], te->d_name) == 0) { seen = true; break; }
+                        }
+                        if (!seen) {
+                            if (updated_games < 32) snprintf(updated_ids[updated_games], sizeof(updated_ids[0]), "%s", te->d_name);
+                            if (updated_games == 0) {
+                                char bdir[MAX_PATH_LEN];
+                                snprintf(bdir, sizeof(bdir), "%s/backup/saves/%s/%s/%s",
+                                         usb_root, ps5 ? "ps5" : "ps4", ud->d_name, te->d_name);
+                                char gname[160] = "";
+                                resolve_game_name(te->d_name, bdir, gname, sizeof(gname));
+                                snprintf(first_game_name, sizeof(first_game_name), "%s", gname[0] ? gname : te->d_name);
+                            }
+                            updated_games++;
+                        }
+                    }
                 }
                 closedir(td);
             }
@@ -771,9 +799,29 @@ static void run_backup_pass(void) {
                  tr_lang("Salvos", "Saved", "Guardados", "Sauvés", "Gesichert", "Salvati", "保存", "已保存"), copied,
                  tr_lang("Iguais", "Unchanged", "Iguales", "Inchangés", "Unverändert", "Invariati", "変更なし", "未变化"), unchanged,
                  tr_lang("Falhas", "Failed", "Fallos", "Échecs", "Fehler", "Errori", "失敗", "失败"), failed);
-        if (copied > 0) ps5_notify(tr_lang("Backup de saves concluído", "Save backup complete", "Copia de partidas lista",
-                                           "Sauvegarde terminée", "Spielstand-Backup fertig",
-                                           "Backup salvataggi completato", "セーブバックアップ完了", "存档备份完成"), g_sv_last_msg, false);
+        if (copied > 0) {
+            if (updated_games <= 1) {
+                ps5_notify(tr_lang("Oficina • Save atualizado", "Oficina • Save updated", "Oficina • Partida actualizada",
+                                   "Oficina • Sauvegarde mise à jour", "Oficina • Spielstand aktualisiert",
+                                   "Oficina • Salvataggio aggiornato", "Oficina • セーブ更新", "Oficina • 存档已更新"),
+                           first_game_name[0] ? first_game_name : g_sv_last_msg, false);
+            } else {
+                int extra = updated_games - 1;
+                char nbody[256];
+                snprintf(nbody, sizeof(nbody), "%s +%d %s", first_game_name, extra,
+                         tr_lang(extra == 1 ? "jogo" : "jogos",
+                                 extra == 1 ? "game" : "games",
+                                 extra == 1 ? "juego" : "juegos",
+                                 extra == 1 ? "jeu" : "jeux",
+                                 extra == 1 ? "Spiel" : "Spiele",
+                                 extra == 1 ? "gioco" : "giochi",
+                                 "本", "个游戏"));
+                ps5_notify(tr_lang("Oficina • Saves atualizados", "Oficina • Saves updated", "Oficina • Partidas actualizadas",
+                                   "Oficina • Sauvegardes mises à jour", "Oficina • Spielstände aktualisiert",
+                                   "Oficina • Salvataggi aggiornati", "Oficina • セーブ更新", "Oficina • 存档已更新"),
+                           nbody, false);
+            }
+        }
     } else if (g_sv_last_ok == 0) {
         g_sv_last_ok = now_epoch_sec();
         snprintf(g_sv_last_msg, sizeof(g_sv_last_msg), "Tudo em dia (%d saves verificados)", unchanged);
