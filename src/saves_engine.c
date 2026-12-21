@@ -61,9 +61,8 @@ typedef struct {
 } PrivState;
 
 typedef struct {
-    uint64_t size;
-    int64_t  mtime;
-    uint64_t ino;
+    int64_t  size, mtime, mtime_ns, ctime, ctime_ns;
+    uint64_t inode, device;
 } ImgSig;
 
 typedef struct PendingTitle {
@@ -465,17 +464,28 @@ static int copy_tree_r(const char *src, const char *dst, char *buf, uint64_t *by
     return rc;
 }
 
+static ImgSig make_img_sig(const struct stat *st) {
+    ImgSig sig;
+    memset(&sig, 0, sizeof(sig));
+    sig.size     = (int64_t)st->st_size;
+    sig.mtime    = (int64_t)st->st_mtimespec.tv_sec;
+    sig.mtime_ns = (int64_t)st->st_mtimespec.tv_nsec;
+    sig.ctime    = (int64_t)st->st_ctimespec.tv_sec;
+    sig.ctime_ns = (int64_t)st->st_ctimespec.tv_nsec;
+    sig.inode    = (uint64_t)st->st_ino;
+    sig.device   = (uint64_t)st->st_dev;
+    return sig;
+}
+
 static bool stamp_matches(const char *dst_dir, const struct stat *ist) {
     char p[MAX_PATH_LEN];
     snprintf(p, sizeof(p), "%s/.image_stamp", dst_dir);
     int fd = open(p, O_RDONLY);
     if (fd < 0) return false;
-    char magic[8]; ImgSig stored;
+    char magic[8]; ImgSig stored, current = make_img_sig(ist);
     bool ok = (read(fd, magic, 8) == 8 && memcmp(magic, "PS5IMG2\n", 8) == 0 &&
                read(fd, &stored, sizeof(stored)) == (ssize_t)sizeof(stored) &&
-               stored.size == (uint64_t)ist->st_size &&
-               stored.mtime == (int64_t)ist->st_mtime &&
-               stored.ino == (uint64_t)ist->st_ino);
+               memcmp(&stored, &current, sizeof(stored)) == 0);
     close(fd);
     return ok;
 }
@@ -483,7 +493,7 @@ static bool stamp_matches(const char *dst_dir, const struct stat *ist) {
 static void stamp_save(const char *dst_dir, const struct stat *ist) {
     char p[MAX_PATH_LEN], buf[8 + sizeof(ImgSig)];
     snprintf(p, sizeof(p), "%s/.image_stamp", dst_dir);
-    ImgSig sig = { (uint64_t)ist->st_size, (int64_t)ist->st_mtime, (uint64_t)ist->st_ino };
+    ImgSig sig = make_img_sig(ist);
     memcpy(buf, "PS5IMG2\n", 8);
     memcpy(buf + 8, &sig, sizeof(sig));
     write_file_atomic(p, buf, sizeof(buf));

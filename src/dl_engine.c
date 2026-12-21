@@ -632,7 +632,7 @@ static int win_state_load(int id, int64_t total_size, int64_t *written_out) {
     WinState ws;
     ssize_t n = read(fd, &ws, sizeof(ws));
     close(fd);
-    if (n != (ssize_t)sizeof(ws) || memcmp(ws.magic, "FWDLWIN1", 8) != 0) return -1;
+    if (n != (ssize_t)sizeof(ws) || memcmp(ws.magic, "OFICWIN1", 8) != 0) return -1;
     if (ws.total_size != total_size || ws.written_bytes < 0 || ws.written_bytes > total_size) return -1;
     *written_out = (ws.written_bytes / WIN_CHUNK_SIZE) * WIN_CHUNK_SIZE;
     return 0;
@@ -642,7 +642,7 @@ static void win_state_save(int id, int64_t total_size, int64_t written_bytes) {
     char p[MAX_PATH_LEN];
     seg_state_path(id, p, sizeof(p));
     WinState ws;
-    memcpy(ws.magic, "FWDLWIN1", 8);
+    memcpy(ws.magic, "OFICWIN1", 8);
     ws.total_size = total_size;
     ws.written_bytes = written_bytes;
     write_file_atomic(p, (const char *)&ws, sizeof(ws));
@@ -909,7 +909,7 @@ int dl_delete(int id, bool delete_file) {
     }
     char path[MAX_PATH_LEN + MAX_NAME_LEN + 8], part[MAX_PATH_LEN + MAX_NAME_LEN + 16];
     snprintf(path, sizeof(path), "%s/%s", it->dir, it->name);
-    snprintf(part, sizeof(part), "%s.flowpart", path);
+    snprintf(part, sizeof(part), "%s.oficpart", path);
     win_state_rm(id);
     if (delete_file) {
         unlink(part);
@@ -1347,7 +1347,7 @@ static void run_download(int id) {
 
     char final_path[MAX_PATH_LEN + MAX_NAME_LEN + 8], part_path[MAX_PATH_LEN + MAX_NAME_LEN + 16];
     snprintf(final_path, sizeof(final_path), "%s/%s", dir, name);
-    snprintf(part_path, sizeof(part_path), "%s.flowpart", final_path);
+    snprintf(part_path, sizeof(part_path), "%s.oficpart", final_path);
 
     int target = req_conns > 0 ? req_conns : (is_usb_path(dir) ? def_usb : def_int);
     if (target < 1) target = 1;

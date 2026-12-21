@@ -184,7 +184,7 @@ static void handle_get_files(int fd, const char *query) {
             "%s{\"name\":\"%s\",\"is_dir\":%s,\"size\":%lld,\"is_pkg\":%s,\"is_temp\":%s}",
             first ? "" : ",", nesc, S_ISDIR(st.st_mode) ? "true" : "false", (long long)st.st_size,
             ends_with_ci(ent->d_name, ".pkg") ? "true" : "false",
-            ends_with_ci(ent->d_name, ".flowpart") ? "true" : "false");
+            ends_with_ci(ent->d_name, ".oficpart") ? "true" : "false");
         first = false;
         if (pos + (size_t)il + 32 >= cap) {
             cap *= 2; char *nb = (char *)realloc(buf, cap);
@@ -286,8 +286,8 @@ static void handle_client(int fd) {
     } else if (strcmp(method, "POST") == 0 && strcmp(target, "/api/files/delete") == 0) {
         char path[MAX_PATH_LEN + MAX_NAME_LEN] = "";
         json_get_string(body, "path", path, sizeof(path));
-        if (!path[0] || (!ends_with_ci(path, ".pkg") && !ends_with_ci(path, ".flowpart"))) {
-            send_json(fd, 400, "{\"error\":\"Apenas .pkg ou .flowpart podem ser removidos por aqui.\"}");
+        if (!path[0] || (!ends_with_ci(path, ".pkg") && !ends_with_ci(path, ".oficpart"))) {
+            send_json(fd, 400, "{\"error\":\"Apenas .pkg ou .oficpart podem ser removidos por aqui.\"}");
         } else if (unlink(path) != 0) {
             send_json(fd, 400, "{\"error\":\"Falha ao remover arquivo.\"}");
         } else {

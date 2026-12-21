@@ -8,7 +8,7 @@ Primeira versão do **Oficina** — central unificada para PlayStation 5 desbloq
 
 ## Novidades da v1.0.0
 
-- **Downloads em até 64 conexões keep-alive (`libSceHttp`):** janela deslizante sequencial de 2 MB (segura para SSD interno e USB/exFAT), 121 certificados raiz Mozilla embutidos, progresso ao vivo desde o 1º byte, pausa/retomada (`FWDLWIN1`) e histórico.
+- **Downloads em até 64 conexões keep-alive (`libSceHttp`):** janela deslizante sequencial de 2 MB (segura para SSD interno e USB/exFAT), 121 certificados raiz Mozilla embutidos, progresso ao vivo desde o 1º byte, pausa/retomada (`OFICWIN1`) e histórico.
 - **Captura automática no navegador + Debrid opcional:** captura links diretos de páginas HTML e oferece suporte opt-in a Real-Debrid, TorBox, AllDebrid e Premiumize (com fallback **Baixar sem Debrid**).
 - **Instalador de FPKG:** botão **Instalar PKG** em downloads concluídos e na aba **Arquivos**, fila 1 por vez, progresso em tempo real e opção de manter ou apagar o `.pkg` após instalar (mantém por padrão).
 - **Backup e restauração de saves PS4/PS5:** backup incremental compatível com `PS5SavesBackup.id` e `backup_daily/`, proteção de jogo aberto/suspenso, nomes reais (`param.json` / `param.sfo`), download em **`.zip`** e restauração com cópia *undo*.
