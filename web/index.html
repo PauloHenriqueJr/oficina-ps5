@@ -1513,9 +1513,14 @@ function saveDebridKeys() {
 var debQrTimer = null;
 function renderDebQr(url, code, msg) {
   $('debQrWrap').className = '';
-  $('debQrBox').innerHTML = QREnc.toSvg(url);
+  var safeUrl = url || '';
+  if (safeUrl.length > 76) {
+    if (safeUrl.indexOf('real-debrid.com') >= 0) safeUrl = 'https://real-debrid.com/device';
+    else if (safeUrl.indexOf('alldebrid.com') >= 0) safeUrl = 'https://alldebrid.com/pin';
+  }
+  $('debQrBox').innerHTML = (safeUrl && safeUrl.length <= 78) ? QREnc.encode(safeUrl) : '';
   $('debQrCode').textContent = code || '';
-  $('debQrUrl').textContent = url || '';
+  $('debQrUrl').textContent = safeUrl || '';
   $('debQrMsg').textContent = msg || '';
   $('btnDebQrCancel').className = 'btn warn sm';
 }
@@ -1545,7 +1550,10 @@ function startDebridQr(provider) {
       return;
     }
     var lbl = provider === 'realdebrid' ? 'Real-Debrid' : 'AllDebrid';
-    renderDebQr(j.url, j.user_code || '', 'Escaneie com o celular e autorize sua conta ' + lbl + '. Aguardando confirma\u00e7\u00e3o...');
+    var extraHint = (provider === 'realdebrid' && j.user_code)
+      ? (' e digite o c\u00f3digo ' + j.user_code + '. Aguardando confirma\u00e7\u00e3o...')
+      : '. Aguardando confirma\u00e7\u00e3o...';
+    renderDebQr(j.url, j.user_code || '', 'Escaneie com o celular, autorize sua conta ' + lbl + extraHint);
     debQrTimer = setInterval(function () {
       httpReq('GET', '/api/debrid/auth/poll', null, function (pst, ptxt) {
         if (pst !== 200) return;

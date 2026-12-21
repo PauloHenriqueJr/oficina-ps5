@@ -187,7 +187,8 @@ int debrid_auth_start(const char *provider, char *out_json, size_t out_sz) {
         json_get_string(resp, "user_code", ucode, sizeof(ucode));
         json_get_string(resp, "verification_url", vurl, sizeof(vurl));
         json_get_string(resp, "direct_verification_url", dvurl, sizeof(dvurl));
-        const char *qr_url = dvurl[0] ? dvurl : (vurl[0] ? vurl : "https://real-debrid.com/device");
+        const char *qr_url = (vurl[0] && strlen(vurl) <= 74) ? vurl : "https://real-debrid.com/device";
+        if (dvurl[0] && strlen(dvurl) <= 74) qr_url = dvurl;
         pthread_mutex_lock(&g_mutex);
         memset(&g_deb_auth, 0, sizeof(g_deb_auth));
         g_deb_auth.active = true;
