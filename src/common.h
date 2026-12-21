@@ -7,7 +7,7 @@
 #include <pthread.h>
 
 #define OFICINA_NAME           "Oficina"
-#define OFICINA_VERSION        "1.0.14"
+#define OFICINA_VERSION        "1.0.15"
 #define OFICINA_PORT           8136
 #define OFICINA_TITLE_ID       "OFIC00001"
 #define OFICINA_DATA_DIR       "/data/oficina"
