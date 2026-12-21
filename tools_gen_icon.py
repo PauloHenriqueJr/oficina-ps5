@@ -178,9 +178,21 @@ with open("src/icon_png.h", "w") as out:
     out.write("};\n")
     out.write(f"#define ICON_PNG_LEN {len(png)}u\n#endif\n")
 
-b64 = base64.b64encode(png).decode("ascii")
+# Keep full 256x256 RGBA for PS5 Media tile, emit compact 80x80 RGBA (<10 KB) for catalog cache
+catalog_png = png
+try:
+    import io
+    from PIL import Image
+    im = Image.open(io.BytesIO(png)).convert("RGBA").resize((80, 80), Image.LANCZOS)
+    buf = io.BytesIO()
+    im.save(buf, "PNG", optimize=True)
+    catalog_png = buf.getvalue()
+except Exception:
+    pass
+
+b64 = base64.b64encode(catalog_png).decode("ascii")
 with open("payload_icons.json", "w") as f:
     json.dump({"icons": {key: f"data:image/png;base64,{b64}"}}, f, indent=2)
     f.write("\n")
 
-print(f"Generated Oficina toolbox icon ({len(png)} bytes), icon_key={key}")
+print(f"Generated Oficina toolbox icon ({len(png)} bytes, catalog={len(catalog_png)} bytes), icon_key={key}")
