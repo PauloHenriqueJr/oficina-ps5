@@ -272,6 +272,24 @@
   .toast.ok { border-left-color: #22c55e; }
   .toast.err { border-left-color: #ef4444; background: rgba(38,16,22,.96); }
   .toast.warn { border-left-color: #f59e0b; background: rgba(38,28,14,.96); }
+  .modal-bg {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 10000;
+    background: rgba(3, 6, 14, .76);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-card {
+    width: 100%; max-width: 440px;
+    background: linear-gradient(180deg, rgba(16, 26, 48, .98) 0%, rgba(10, 16, 30, .99) 100%);
+    border: 1px solid rgba(110, 160, 255, .28);
+    border-radius: 20px; padding: 22px 22px 18px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .7);
+  }
+  .modal-card.danger { border-color: rgba(239, 68, 68, .42); }
+  .modal-card.warn { border-color: rgba(245, 158, 11, .42); }
+  .modal-title { font-size: 17px; font-weight: 700; color: #fff; margin: 0 0 8px; }
+  .modal-body { font-size: 13px; color: #b7c8e6; line-height: 1.5; word-break: break-word; margin-bottom: 16px; }
+  .modal-input { width: 100%; margin: -4px 0 14px; font-size: 12px; }
+  .modal-btns { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
   .status-pill { font-size: 11px; color: #4ade80; font-weight: 600; margin-left: 6px; }
   .status-pill.off { color: #7f95ba; }
 
@@ -300,6 +318,14 @@
 </head>
 <body>
 <div id="toastBox"></div>
+<div id="uiModal" class="modal-bg hide" onclick="if(event.target===this)closeModal()">
+  <div class="modal-card" id="uiModalCard" role="dialog" aria-modal="true">
+    <div class="modal-title" id="uiModalTitle"></div>
+    <div class="modal-body" id="uiModalBody"></div>
+    <textarea id="uiModalArea" class="modal-input hide" rows="5" readonly></textarea>
+    <div class="modal-btns" id="uiModalBtns"></div>
+  </div>
+</div>
 <div class="wrap">
   <header>
     <div class="brand">
@@ -872,7 +898,7 @@ if (document.addEventListener) {
     var k = ev.keyCode || ev.which;
     var tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toLowerCase() : '';
     var typing = (tag === 'input' || tag === 'textarea' || tag === 'select');
-    if (k === 27) { closeLangMenu(); return; }
+    if (k === 27) { closeLangMenu(); closeModal(); return; }
     if (typing) return;
     if (k === 33 || k === 219) { stepTab(-1); if (ev.preventDefault) ev.preventDefault(); } /* PageUp / [ */
     else if (k === 34 || k === 221) { stepTab(1); if (ev.preventDefault) ev.preventDefault(); } /* PageDown / ] */
@@ -904,7 +930,60 @@ if (document.addEventListener) {
   setTimeout(gpTimer, 500);
 })();
 
-function copyPanelUrl() { if (currentPanelUrl && window.prompt) window.prompt('Link do Oficina:', currentPanelUrl); }
+var modalOkFn = null;
+function closeModal() {
+  var m = $('uiModal'); if (m) m.className = 'modal-bg hide';
+  modalOkFn = null;
+}
+function uiConfirm(title, body, okLabel, okKind, onYes) {
+  var m = $('uiModal'), c = $('uiModalCard'), area = $('uiModalArea');
+  $('uiModalTitle').textContent = title || 'Confirmar';
+  $('uiModalBody').textContent = body || '';
+  area.className = 'modal-input hide'; area.value = '';
+  c.className = 'modal-card' + (okKind === 'err' ? ' danger' : (okKind === 'warn' ? ' warn' : ''));
+  modalOkFn = onYes || null;
+  var okCls = okKind === 'err' ? 'btn err' : (okKind === 'warn' ? 'btn warn' : 'btn');
+  $('uiModalBtns').innerHTML =
+    '<button type="button" class="btn sec" id="uiModalCancel" onclick="closeModal()">Cancelar</button>' +
+    '<button type="button" class="' + okCls + '" id="uiModalOk" onclick="var fn=modalOkFn;closeModal();if(fn)fn();">' + esc(okLabel || 'Confirmar') + '</button>';
+  m.className = 'modal-bg';
+  setTimeout(function () { var b = $('uiModalCancel'); if (b && b.focus) { try { b.focus(); } catch (e) {} } }, 30);
+}
+function uiCopyDialog(title, body, text) {
+  var m = $('uiModal'), c = $('uiModalCard'), area = $('uiModalArea');
+  $('uiModalTitle').textContent = title || 'Copiar';
+  $('uiModalBody').textContent = body || '';
+  c.className = 'modal-card';
+  area.className = 'modal-input';
+  area.value = text || '';
+  area.rows = (text && text.length > 120) ? 7 : 2;
+  $('uiModalBtns').innerHTML =
+    '<button type="button" class="btn sec" onclick="closeModal()">Fechar</button>' +
+    '<button type="button" class="btn" id="uiModalCopyBtn" onclick="doModalCopy()">Copiar</button>';
+  m.className = 'modal-bg';
+  setTimeout(function () {
+    try { area.focus(); area.select(); } catch (e) {}
+  }, 30);
+}
+function doModalCopy() {
+  var area = $('uiModalArea');
+  try {
+    area.focus(); area.select();
+    if (document.execCommand && document.execCommand('copy')) {
+      showToast('Copiado!', 'ok'); closeModal(); return;
+    }
+  } catch (e) {}
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(area.value).then(function () {
+      showToast('Copiado!', 'ok'); closeModal();
+    }, function () { showToast('Selecione e copie o texto acima.', 'warn'); });
+  } else {
+    showToast('Selecione e copie o texto acima.', 'warn');
+  }
+}
+function copyPanelUrl() {
+  if (currentPanelUrl) uiCopyDialog('Link do Oficina', 'Abra este endere\u00e7o no navegador do celular ou computador na mesma rede:', currentPanelUrl);
+}
 function setFieldDir(id, d) {
   var el = $(id);
   if (el) el.value = d;
@@ -1151,11 +1230,20 @@ function resumeAllDownloads() {
     if (lastDlList[i].state === 'paused') dlAct(lastDlList[i].id, 'resume');
   }
 }
+function confirmDlDelete(id) {
+  var nm = 'este arquivo';
+  for (var i = 0; i < lastDlList.length; i++) if (lastDlList[i].id === id) { nm = lastDlList[i].name; break; }
+  uiConfirm('Apagar arquivo do disco?', 'O arquivo "' + nm + '" ser\u00e1 removido permanentemente do SSD/USB e da lista.', 'Apagar arquivo', 'err', function () {
+    dlDel(id, 1);
+    showToast('Arquivo apagado.', 'ok');
+  });
+}
 function clearHistory() {
-  if (!confirm('Limpar o hist\u00f3rico recente de downloads?')) return;
-  httpReq('POST', '/api/history/clear', {}, function (st) {
-    showToast(st === 200 ? 'Hist\u00f3rico limpo!' : 'Erro ao limpar hist\u00f3rico.', st === 200 ? 'ok' : 'err');
-    poll();
+  uiConfirm('Limpar hist\u00f3rico', 'Remover todos os registros do hist\u00f3rico recente? Seus arquivos baixados n\u00e3o ser\u00e3o apagados.', 'Limpar', 'warn', function () {
+    httpReq('POST', '/api/history/clear', {}, function (st) {
+      showToast(st === 200 ? 'Hist\u00f3rico limpo!' : 'Erro ao limpar hist\u00f3rico.', st === 200 ? 'ok' : 'err');
+      poll();
+    });
   });
 }
 function renderDownloads(list) {
@@ -1195,7 +1283,7 @@ function renderDownloads(list) {
     }
     if (it.state === 'done') {
       btns += '<button class="btn sec sm" onclick="dlDel(' + it.id + ',0)">Remover</button>';
-      if (it.file_exists) btns += '<button class="btn err sm" onclick="if(confirm(\'Apagar o arquivo do disco?\'))dlDel(' + it.id + ',1)">Apagar arquivo</button>';
+      if (it.file_exists) btns += '<button class="btn err sm" onclick="confirmDlDelete(' + it.id + ')">Apagar arquivo</button>';
     } else {
       btns += '<button class="btn err sm" onclick="dlDel(' + it.id + ',1)">Cancelar / Apagar</button>';
     }
@@ -1429,11 +1517,12 @@ function renderSavesList() {
   box.innerHTML = h;
 }
 function restoreSave(ps, uid, title, save) {
-  if (!confirm('Restaurar o save de ' + title + ' (' + save + ')? Uma c\u00f3pia undo ser\u00e1 salva antes.')) return;
-  httpReq('POST', '/api/saves/restore', { ps: ps, uid: uid, title: title, save: save }, function (st, txt) {
-    var j = {}; try { j = JSON.parse(txt); } catch (e) {}
-    showToast(st === 200 ? 'Restaura\u00e7\u00e3o enviada para fila!' : (j.error || 'Erro ao restaurar.'), st === 200 ? 'ok' : 'err');
-    poll();
+  uiConfirm('Restaurar save?', 'Restaurar "' + save + '" de ' + title + '? Uma c\u00f3pia de seguran\u00e7a (undo) ser\u00e1 salva antes.', 'Restaurar', 'warn', function () {
+    httpReq('POST', '/api/saves/restore', { ps: ps, uid: uid, title: title, save: save }, function (st, txt) {
+      var j = {}; try { j = JSON.parse(txt); } catch (e) {}
+      showToast(st === 200 ? 'Restaura\u00e7\u00e3o enviada para fila!' : (j.error || 'Erro ao restaurar.'), st === 200 ? 'ok' : 'err');
+      poll();
+    });
   });
 }
 
@@ -1518,8 +1607,9 @@ function loadFiles(override) {
 }
 function browseUp() { var d = ($('browseDir').value || '').replace(/\/+$/,''), idx = d.lastIndexOf('/'); $('browseDir').value = idx > 0 ? d.slice(0, idx) : '/'; loadFiles(); }
 function delFile(path) {
-  if (!confirm('Apagar ' + path + '?')) return;
-  httpReq('POST', '/api/files/delete', { path: path }, function (st) { showToast(st === 200 ? 'Arquivo apagado.' : 'Falha ao apagar.', st === 200 ? 'ok' : 'err'); loadFiles(); });
+  uiConfirm('Apagar arquivo?', 'Remover permanentemente "' + path + '" do armazenamento?', 'Apagar', 'err', function () {
+    httpReq('POST', '/api/files/delete', { path: path }, function (st) { showToast(st === 200 ? 'Arquivo apagado.' : 'Falha ao apagar.', st === 200 ? 'ok' : 'err'); loadFiles(); });
+  });
 }
 
 function setLogFilter(f) {
@@ -1533,7 +1623,7 @@ function loadLogs() {
     var b = $('logsBox'); b.textContent = (st === 200 && txt) ? txt : '(sem logs neste filtro)'; b.scrollTop = b.scrollHeight;
   });
 }
-function copyLogs() { if (window.prompt) window.prompt('Copie o log:', $('logsBox').textContent.slice(-2000)); }
+function copyLogs() { uiCopyDialog('Copiar logs', 'Copie as \u00faltimas linhas do log filtrado:', $('logsBox').textContent.slice(-2500)); }
 function downloadLogs() { window.location = '/api/logs?filter=' + encodeURIComponent(logFilter); }
 function clearLogs() { httpReq('POST', '/api/logs/clear', {}, function () { loadLogs(); showToast('Logs limpos.', 'ok'); }); }
 
@@ -1615,12 +1705,14 @@ function loadDebridStatus() {
 }
 function disconnectDebrid(prov) {
   var names = { realdebrid:'Real-Debrid', torbox:'TorBox', alldebrid:'AllDebrid', premiumize:'Premiumize' };
-  if (!confirm('Desconectar ' + (names[prov] || prov) + '?')) return;
-  var p = {};
-  p[prov + '_key'] = '';
-  httpReq('POST', '/api/debrid', p, function () {
-    showToast((names[prov] || prov) + ' desconectado.', 'ok');
-    loadDebridStatus();
+  var nm = names[prov] || prov;
+  uiConfirm('Desconectar ' + nm + '?', 'A chave salva ser\u00e1 removida do PS5. Voc\u00ea pode reconectar depois pelo QR Code.', 'Desconectar', 'err', function () {
+    var p = {};
+    p[prov + '_key'] = '';
+    httpReq('POST', '/api/debrid', p, function () {
+      showToast(nm + ' desconectado.', 'ok');
+      loadDebridStatus();
+    });
   });
 }
 function saveDebridKeys() {
@@ -1702,7 +1794,11 @@ function startDebridQr(provider) {
   });
 }
 function reinstallTile() { httpReq('POST', '/api/launcher/reinstall', {}, function (st) { showToast(st === 200 ? 'Atalho OFIC00001 atualizado!' : 'Falha ao atualizar atalho.', st === 200 ? 'ok' : 'err'); }); }
-function shutdownApp() { if (confirm('Encerrar o Oficina no PS5?')) httpReq('POST', '/api/shutdown', {}, function () {}); }
+function shutdownApp() {
+  uiConfirm('Encerrar Oficina?', 'O servi\u00e7o em segundo plano ser\u00e1 parado (downloads e backups param at\u00e9 voc\u00ea abrir novamente).', 'Encerrar', 'err', function () {
+    httpReq('POST', '/api/shutdown', {}, function () { showToast('Oficina encerrado.', 'warn'); });
+  });
+}
 
 loadDebridStatus();
 poll();

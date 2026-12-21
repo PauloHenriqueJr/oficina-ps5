@@ -32,7 +32,7 @@ int launcher_install_tile(bool force) {
         "{\n"
         "  \"titleId\": \"" OFICINA_TITLE_ID "\",\n"
         "  \"applicationCategoryType\": 65536,\n"
-        "  \"contentVersion\": \"01.012.000\",\n"
+        "  \"contentVersion\": \"01.013.000\",\n"
         "  \"localizedParameters\": {\n"
         "    \"defaultLanguage\": \"en-US\",\n"
         "    \"en-US\": { \"titleName\": \"" OFICINA_NAME "\" },\n"
