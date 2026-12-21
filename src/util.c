@@ -415,21 +415,45 @@ const char *tr_lang(const char *pt, const char *en, const char *es, const char *
     return en ? en : pt;
 }
 
+static pthread_mutex_t g_notify_mtx = PTHREAD_MUTEX_INITIALIZER;
+static char            g_last_ntitle[256] = "";
+static char            g_last_nbody[512] = "";
+static uint64_t        g_last_nms = 0;
+
 void ps5_notify(const char *title, const char *body, bool is_progress) {
     if (!g_settings.notify_toast) return;
     if (is_progress && g_settings.quiet_notifications) return;
+
+    const char *t = title ? title : OFICINA_NAME;
+    const char *b = body ? body : "";
+
+    /* Deduplicate identical notifications within 6 seconds to prevent double toasts. */
+    uint64_t now_ms = now_mono_ms();
+    pthread_mutex_lock(&g_notify_mtx);
+    if (g_last_nms > 0 && (now_ms - g_last_nms) < 6000 &&
+        strcmp(g_last_ntitle, t) == 0 && strcmp(g_last_nbody, b) == 0) {
+        pthread_mutex_unlock(&g_notify_mtx);
+        return;
+    }
+    snprintf(g_last_ntitle, sizeof(g_last_ntitle), "%s", t);
+    snprintf(g_last_nbody, sizeof(g_last_nbody), "%s", b);
+    g_last_nms = now_ms;
 
     static unsigned serial = 0;
     struct timespec ts;
     struct tm utc;
     char created_at[32], id[96];
-    if (clock_gettime(CLOCK_REALTIME, &ts) != 0 || !gmtime_r(&ts.tv_sec, &utc)) return;
+    if (clock_gettime(CLOCK_REALTIME, &ts) != 0 || !gmtime_r(&ts.tv_sec, &utc)) {
+        pthread_mutex_unlock(&g_notify_mtx);
+        return;
+    }
     strftime(created_at, sizeof(created_at), "%Y-%m-%dT%H:%M:%S.000Z", &utc);
     snprintf(id, sizeof(id), "oficina-%lld-%ld-%u", (long long)ts.tv_sec, ts.tv_nsec, ++serial);
+    pthread_mutex_unlock(&g_notify_mtx);
 
     char tesc[256], besc[512];
-    json_escape(tesc, sizeof(tesc), title ? title : OFICINA_NAME);
-    json_escape(besc, sizeof(besc), body ? body : "");
+    json_escape(tesc, sizeof(tesc), t);
+    json_escape(besc, sizeof(besc), b);
 
     char *payload = (char *)malloc(4096);
     if (!payload) return;

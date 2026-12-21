@@ -1186,14 +1186,15 @@ static void extract_usb_root(const char *dir, char *out, size_t out_sz) {
     }
 }
 
-static void maybe_auto_install(const char *final_path, bool auto_inst, bool del_after) {
-    if (!auto_inst || !ends_with_ci(final_path, ".pkg")) return;
+static bool maybe_auto_install(const char *final_path, bool auto_inst, bool del_after) {
+    if (!auto_inst || !ends_with_ci(final_path, ".pkg")) return false;
     char err[256] = "";
     if (pkg_enqueue(final_path, del_after, err, sizeof(err)) >= 0) {
         log_msg("pkg", "auto-enqueued %s (delete_after=%d)", final_path, del_after ? 1 : 0);
-    } else {
-        log_msg("pkg", "auto-enqueue failed for %s: %s", final_path, err);
+        return true;
     }
+    log_msg("pkg", "auto-enqueue failed for %s: %s", final_path, err);
+    return false;
 }
 
 static void run_single_stream(int id, const char *url, const char *referer, bool insecure,
@@ -1271,10 +1272,11 @@ static void run_single_stream(int id, const char *url, const char *referer, bool
     }
     pthread_mutex_unlock(&g_mutex);
     if (done_ok) {
-        ps5_notify(tr_lang("Download concluído", "Download complete", "Descarga completada", "Téléchargement terminé",
-                           "Download abgeschlossen", "Download completato", "ダウンロード完了", "下载完成"), name, false);
         log_msg("dl", "#%d DONE (single) -> %s", id, final_path);
-        maybe_auto_install(final_path, auto_inst, del_after);
+        if (!maybe_auto_install(final_path, auto_inst, del_after)) {
+            ps5_notify(tr_lang("Download concluído", "Download complete", "Descarga completada", "Téléchargement terminé",
+                               "Download abgeschlossen", "Download completato", "ダウンロード完了", "下载完成"), name, false);
+        }
     }
 }
 
@@ -1527,10 +1529,11 @@ static void run_download(int id) {
     free(ctx);
 
     if (done_ok) {
-        ps5_notify(tr_lang("Download concluído", "Download complete", "Descarga completada", "Téléchargement terminé",
-                           "Download abgeschlossen", "Download completato", "ダウンロード完了", "下载完成"), name, false);
         log_msg("dl", "#%d DONE -> %s (%lld bytes)", id, final_path, (long long)final_disk);
-        maybe_auto_install(final_path, auto_inst, del_after);
+        if (!maybe_auto_install(final_path, auto_inst, del_after)) {
+            ps5_notify(tr_lang("Download concluído", "Download complete", "Descarga completada", "Téléchargement terminé",
+                               "Download abgeschlossen", "Download completato", "ダウンロード完了", "下载完成"), name, false);
+        }
     }
 }
 
