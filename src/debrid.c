@@ -174,6 +174,39 @@ int debrid_auth_start(const char *provider, char *out_json, size_t out_sz) {
     if (!resp) { snprintf(out_json, out_sz, "{\"error\":\"Sem memoria.\"}"); return -1; }
     int status = 0;
 
+    if (strcmp(provider, "torbox") == 0) {
+        int rc = http_get_text("https://api.torbox.app/v1/api/user/auth/device/start?app=Oficina", NULL, resp, 16384, &status);
+        char dcode[256] = "", code[64] = "", vurl[512] = "", fvurl[256] = "";
+        if (rc != 0 || status != 200 ||
+            json_get_string(resp, "device_code", dcode, sizeof(dcode)) != 0 || !dcode[0] ||
+            json_get_string(resp, "code", code, sizeof(code)) != 0 || !code[0]) {
+            free(resp);
+            snprintf(out_json, out_sz, "{\"error\":\"Falha ao iniciar login no TorBox (HTTP %d).\"}", status);
+            return -1;
+        }
+        json_get_string(resp, "verification_url_complete", vurl, sizeof(vurl));
+        json_get_string(resp, "friendly_verification_url", fvurl, sizeof(fvurl));
+        const char *qr_url = (vurl[0] && strlen(vurl) <= 78) ? vurl :
+                             (fvurl[0] && strlen(fvurl) <= 78) ? fvurl : "https://tor.box/link";
+        pthread_mutex_lock(&g_mutex);
+        memset(&g_deb_auth, 0, sizeof(g_deb_auth));
+        g_deb_auth.active = true;
+        strcpy(g_deb_auth.provider, "torbox");
+        snprintf(g_deb_auth.device_code, sizeof(g_deb_auth.device_code), "%s", dcode);
+        snprintf(g_deb_auth.user_code, sizeof(g_deb_auth.user_code), "%s", code);
+        snprintf(g_deb_auth.verify_url, sizeof(g_deb_auth.verify_url), "%s", qr_url);
+        pthread_mutex_unlock(&g_mutex);
+        char uesc[1024], cesc[128], fesc[512];
+        json_escape(uesc, sizeof(uesc), qr_url);
+        json_escape(cesc, sizeof(cesc), code);
+        json_escape(fesc, sizeof(fesc), fvurl[0] ? fvurl : "https://tor.box/link");
+        snprintf(out_json, out_sz,
+                 "{\"ok\":true,\"provider\":\"torbox\",\"user_code\":\"%s\",\"url\":\"%s\",\"short_url\":\"%s\"}",
+                 cesc, uesc, fesc);
+        free(resp);
+        return 0;
+    }
+
     if (strcmp(provider, "realdebrid") == 0) {
         int rc = http_get_text("https://api.real-debrid.com/oauth/v2/device/code?client_id=" RD_CLIENT_ID "&new_credentials=yes",
                                NULL, resp, 16384, &status);
@@ -257,6 +290,47 @@ int debrid_auth_poll(char *out_json, size_t out_sz) {
     char *body = (char *)malloc(1024);
     if (!resp || !url || !body) { free(resp); free(url); free(body); snprintf(out_json, out_sz, "{\"state\":\"pending\"}"); return 0; }
     int status = 0;
+
+    if (strcmp(prov, "torbox") == 0) {
+        char edcode[512];
+        json_escape(edcode, sizeof(edcode), dcode);
+        snprintf(body, 1024, "{\"device_code\":\"%s\"}", edcode);
+        int rc = http_post_form("https://api.torbox.app/v1/api/user/auth/device/token", NULL,
+                                "application/json", body, resp, 16384, &status);
+        if (rc == 0 && status == 200) {
+            char tok[256] = "";
+            if ((json_get_string(resp, "access_token", tok, sizeof(tok)) == 0 && tok[0]) ||
+                (json_get_string(resp, "auth", tok, sizeof(tok)) == 0 && tok[0]) ||
+                (json_get_string(resp, "token", tok, sizeof(tok)) == 0 && tok[0]) ||
+                (json_get_string(resp, "api_key", tok, sizeof(tok)) == 0 && tok[0])) {
+                pthread_mutex_lock(&g_mutex);
+                strncpy(g_debrid.torbox_key, tok, sizeof(g_debrid.torbox_key) - 1);
+                strcpy(g_debrid.active_provider, "torbox");
+                debrid_save();
+                memset(&g_deb_auth, 0, sizeof(g_deb_auth));
+                pthread_mutex_unlock(&g_mutex);
+                log_msg("debrid", "TorBox connected via QR device login");
+                snprintf(out_json, out_sz, "{\"state\":\"connected\",\"provider\":\"torbox\"}");
+                free(resp); free(url); free(body);
+                return 0;
+            }
+        }
+        char err_code[128] = "";
+        json_get_string(resp, "error", err_code, sizeof(err_code));
+        if (err_code[0] &&
+            strcmp(err_code, "DEVICE_CODE_NOT_USED") != 0 &&
+            strcmp(err_code, "PENDING") != 0 &&
+            strcmp(err_code, "AUTHORIZATION_PENDING") != 0 &&
+            status == 400 && strcasestr(err_code, "EXPIRED") != NULL) {
+            debrid_auth_cancel();
+            snprintf(out_json, out_sz, "{\"state\":\"error\",\"error\":\"Codigo do TorBox expirado. Gere um novo QR Code.\"}");
+            free(resp); free(url); free(body);
+            return 0;
+        }
+        snprintf(out_json, out_sz, "{\"state\":\"pending\",\"provider\":\"torbox\"}");
+        free(resp); free(url); free(body);
+        return 0;
+    }
 
     if (strcmp(prov, "realdebrid") == 0) {
         snprintf(url, 1024, "https://api.real-debrid.com/oauth/v2/device/credentials?client_id=" RD_CLIENT_ID "&code=%s", dcode);
