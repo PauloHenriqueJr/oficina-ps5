@@ -1,7 +1,8 @@
 import base64, hashlib, json, math, struct, zlib
 
 # Generates an original 256x256 RGBA PNG icon for Oficina:
-# PS5-native obsidian rounded square + subtle cyan-blue gear ring + crisp white diagonal wrench.
+# PS5-native obsidian rounded square + sleek open toolbox + 3 crisp floating mini-badges
+# (emerald Save card, cyan Download arrow, bright Tool/Gear badge).
 W = H = 256
 
 def png_chunk(tag, data):
@@ -19,27 +20,14 @@ def sd_capsule(px, py, ax, ay, bx, by, r):
     u = max(0.0, min(1.0, (wx * vx + wy * vy) / l2))
     return math.hypot(px - (ax + u * vx), py - (ay + u * vy)) - r
 
-def sd_box_rot(px, py, cx, cy, ang, hw, hh, r=0.0):
-    ca, sa = math.cos(-ang), math.sin(-ang)
-    rx = (px - cx) * ca - (py - cy) * sa
-    ry = (px - cx) * sa + (py - cy) * ca
-    dx = abs(rx) - (hw - r)
-    dy = abs(ry) - (hh - r)
-    return math.hypot(max(dx, 0.0), max(dy, 0.0)) + min(max(dx, dy), 0.0) - r
-
-def sd_gear(px, py, cx, cy):
+def sd_gear_small(px, py, cx, cy, r_base, r_tooth, r_hole, teeth=6):
     dx, dy = px - cx, py - cy
     dist = math.hypot(dx, dy)
     ang = math.atan2(dy, dx)
-    # Smooth 8-tooth gear outer profile
-    tooth = 0.5 + 0.5 * math.cos(8.0 * ang)
-    # Sharpen slightly while keeping rounded corners
-    tooth = max(0.0, min(1.0, (tooth - 0.18) / 0.64))
-    tooth = tooth * tooth * (3.0 - 2.0 * tooth)
-    outer_r = 66.0 + 17.0 * tooth
-    d_outer = dist - outer_r
-    d_inner = 42.0 - dist
-    return max(d_outer, d_inner)
+    t = 0.5 + 0.5 * math.cos(teeth * ang)
+    t = max(0.0, min(1.0, (t - 0.22) / 0.56))
+    t = t * t * (3.0 - 2.0 * t)
+    return max(dist - (r_base + r_tooth * t), r_hole - dist)
 
 def blend(dst, src):
     sa = src[3] / 255.0
@@ -58,12 +46,6 @@ def cov(d):
 def lerp(a, b, t):
     return a + (b - a) * t
 
-# Wrench axis: centered neatly across the gear
-gcx, gcy = 122.0, 134.0
-hx, hy = 160.0, 96.0   # wrench head center
-tx, ty = 80.0, 176.0   # wrench tail center
-ang = math.atan2(hy - ty, hx - tx)  # -45 deg
-
 rows = []
 for y in range(H):
     row = bytearray()
@@ -71,14 +53,14 @@ for y in range(H):
     for x in range(W):
         px, py = x + 0.5, y + 0.5
 
-        # Rounded obsidian PS5 card background (clean, smooth gradient)
+        # 1. Rounded obsidian PS5 card background with subtle top glow
         d_bg = sd_rrect(px, py, 128, 128, 118, 118, 46)
         c_bg = cov(d_bg)
-        gt_bg = max(0.0, min(1.0, (y * 0.65 + x * 0.35) / 255.0))
-        glow = math.exp(-(((px - 86.0) / 120.0) ** 2 + ((py - 70.0) / 120.0) ** 2))
-        br = int(min(255, lerp(14, 6, gt_bg) + 18 * glow))
-        bg = int(min(255, lerp(27, 12, gt_bg) + 46 * glow))
-        bb = int(min(255, lerp(56, 26, gt_bg) + 84 * glow))
+        gt = max(0.0, min(1.0, (y * 0.7 + x * 0.3) / 255.0))
+        glow = math.exp(-(((px - 128.0) / 115.0) ** 2 + ((py - 84.0) / 100.0) ** 2))
+        br = int(min(255, lerp(13, 6, gt) + 16 * glow))
+        bg = int(min(255, lerp(25, 11, gt) + 46 * glow))
+        bb = int(min(255, lerp(52, 24, gt) + 86 * glow))
         pxc = (br, bg, bb, int(c_bg * 255))
 
         # Subtle luminous inner border
@@ -86,43 +68,94 @@ for y in range(H):
         c_ring = cov(d_ring)
         if c_ring > 0:
             rt = max(0.0, min(1.0, (px + py) / 512.0))
-            rc = (int(lerp(56, 37, rt)), int(lerp(189, 99, rt)), int(lerp(248, 235, rt)), int(c_ring * 150))
-            pxc = blend(pxc, rc)
+            pxc = blend(pxc, (int(lerp(56, 37, rt)), int(lerp(189, 99, rt)), int(lerp(248, 235, rt)), int(c_ring * 150)))
 
-        # Crisp 8-tooth precision gear (blue -> cyan)
-        d_gear = sd_gear(px, py, gcx, gcy)
+        # 2. Three floating circular mini-badges neatly arced above the open toolbox
+        # Left: SAVE (emerald floppy/card icon)
+        sx, sy = 76.0, 88.0
+        d_sb = math.hypot(px - sx, py - sy) - 21.0
+        c_sb = cov(d_sb)
+        if c_sb > 0:
+            pxc = blend(pxc, (16, 185, 129, int(c_sb * 245)))
+            # Floppy outline inside (clean dark-emerald cutout style in white)
+            d_fl = sd_rrect(px, py, sx, sy, 9.5, 9.5, 2.2)
+            # Top notch (label slot) + bottom inner bar
+            d_fl_top = sd_rrect(px, py, sx - 1.0, sy - 5.2, 4.8, 3.0, 0.8)
+            d_fl_bot = sd_rrect(px, py, sx, sy + 4.5, 5.8, 3.2, 0.9)
+            d_save_ico = max(d_fl, -d_fl_top, -d_fl_bot)
+            cs = cov(d_save_ico)
+            if cs > 0:
+                pxc = blend(pxc, (240, 253, 248, int(cs * 255)))
 
-        # Wrench SDF: clean head with rounded open C-jaw facing upper-right
-        d_shaft = sd_capsule(px, py, tx, ty, hx - 10.0, hy + 10.0, 15.0)
-        d_head_outer = math.hypot(px - hx, py - hy) - 34.0
-        d_jaw = sd_box_rot(px, py, hx + 22.0, hy - 22.0, ang, 28.0, 14.5, 6.0)
-        d_head = max(d_head_outer, -d_jaw)
-        d_tail_outer = math.hypot(px - tx, py - ty) - 18.0
-        d_tail_hole = 7.2 - math.hypot(px - tx, py - ty)
-        d_wrench = max(min(d_shaft, d_head, d_tail_outer), d_tail_hole)
+        # Right: GEAR / TOOLS (ice-blue badge with crisp 6-tooth gear)
+        gx, gy = 180.0, 88.0
+        d_gb = math.hypot(px - gx, py - gy) - 21.0
+        c_gb = cov(d_gb)
+        if c_gb > 0:
+            pxc = blend(pxc, (59, 130, 246, int(c_gb * 245)))
+            d_gi = sd_gear_small(px, py, gx, gy, 8.2, 3.2, 3.8, 6)
+            cg = cov(d_gi)
+            if cg > 0:
+                pxc = blend(pxc, (240, 248, 255, int(cg * 255)))
 
-        # Cut the gear cleanly behind the entire wrench head/shaft/tail AND emerald dot
-        d_dot = math.hypot(px - 186.0, py - 186.0) - 9.5
-        d_wrench_mask = min(d_shaft, d_head_outer, d_tail_outer)
-        d_gear_cut = max(d_gear, -(d_wrench_mask - 6.0), -(d_dot - 6.0))
-        c_gear = cov(d_gear_cut)
-        if c_gear > 0:
-            gg = max(0.0, min(1.0, (215.0 - py) / 165.0))
-            gcol = (int(lerp(37, 34, gg)), int(lerp(99, 211, gg)), int(lerp(235, 238, gg)), int(c_gear * 245))
-            pxc = blend(pxc, gcol)
+        # Center: DOWNLOAD (slightly larger cyan pill/circle pointing into the toolbox)
+        dx, dy = 128.0, 74.0
+        d_db = math.hypot(px - dx, py - dy) - 24.5
+        c_db = cov(d_db)
+        if c_db > 0:
+            gt2 = max(0.0, min(1.0, (dy + 25.0 - py) / 50.0))
+            pxc = blend(pxc, (int(lerp(2, 34, gt2)), int(lerp(132, 211, gt2)), int(lerp(199, 238, gt2)), int(c_db * 255)))
+            # Crisp white downward arrow
+            d_sh = sd_capsule(px, py, dx, dy - 9.5, dx, dy + 6.5, 3.1)
+            d_al = sd_capsule(px, py, dx - 7.8, dy + 0.5, dx, dy + 8.5, 3.1)
+            d_ar = sd_capsule(px, py, dx + 7.8, dy + 0.5, dx, dy + 8.5, 3.1)
+            cd = cov(min(d_sh, d_al, d_ar))
+            if cd > 0:
+                pxc = blend(pxc, (248, 252, 255, int(cd * 255)))
 
-        # Crisp ice-white wrench
-        c_wr = cov(d_wrench)
-        if c_wr > 0:
-            sh = max(0.0, min(1.0, (186.0 - py) / 120.0))
-            wcol = (int(lerp(218, 250, sh)), int(lerp(232, 253, sh)), int(lerp(250, 255, sh)), int(c_wr * 255))
-            pxc = blend(pxc, wcol)
+        # 3. Sleek metallic Toolbox (main emblem anchored in lower half)
+        # Back interior recess behind the open rim
+        d_inside = sd_rrect(px, py, 128.0, 126.0, 62.0, 12.0, 5.0)
+        c_ins = cov(d_inside)
+        if c_ins > 0:
+            pxc = blend(pxc, (12, 28, 56, int(c_ins * 245)))
 
-        # Clean emerald badge dot (saves active / ready)
-        d_dot = math.hypot(px - 186.0, py - 186.0) - 9.5
-        c_dot = cov(d_dot)
-        if c_dot > 0:
-            pxc = blend(pxc, (52, 211, 153, int(c_dot * 255)))
+        # Toolbox body (front rounded container, ice-white / sleek steel-blue)
+        d_body = sd_rrect(px, py, 128.0, 166.0, 70.0, 40.0, 15.0)
+        c_body = cov(d_body)
+        if c_body > 0:
+            tb = max(0.0, min(1.0, (206.0 - py) / 80.0))
+            pxc = blend(pxc, (int(lerp(186, 240, tb)), int(lerp(208, 248, tb)), int(lerp(236, 255, tb)), int(c_body * 255)))
+
+        # Upper lid rim band (electric blue accent stripe across toolbox)
+        d_lid = sd_rrect(px, py, 128.0, 141.0, 72.0, 15.0, 10.0)
+        c_lid = cov(d_lid)
+        if c_lid > 0:
+            tl = max(0.0, min(1.0, (px - 56.0) / 144.0))
+            pxc = blend(pxc, (int(lerp(37, 14, tl)), int(lerp(99, 165, tl)), int(lerp(235, 233, tl)), int(c_lid * 255)))
+
+        # Dark seam line separating lid & body
+        d_seam = sd_rrect(px, py, 128.0, 156.0, 70.0, 1.8, 0.5)
+        c_seam = cov(d_seam)
+        if c_seam > 0:
+            pxc = blend(pxc, (10, 22, 44, int(c_seam * 180)))
+
+        # Two crisp latches on the toolbox front
+        for lx in (96.0, 160.0):
+            d_lbg = sd_rrect(px, py, lx, 156.0, 8.5, 11.5, 4.0)
+            clb = cov(d_lbg)
+            if clb > 0:
+                pxc = blend(pxc, (10, 22, 44, int(clb * 230)))
+            d_lat = sd_rrect(px, py, lx, 156.0, 5.5, 8.5, 2.5)
+            cl = cov(d_lat)
+            if cl > 0:
+                pxc = blend(pxc, (240, 249, 255, int(cl * 255)))
+
+        # Subtle center carry grip notch / pill on front lower body (cyan status light)
+        d_grip = sd_rrect(px, py, 128.0, 184.0, 18.0, 4.0, 2.0)
+        cg2 = cov(d_grip)
+        if cg2 > 0:
+            pxc = blend(pxc, (14, 165, 233, int(cg2 * 220)))
 
         row.extend(pxc)
     rows.append(bytes(row))
@@ -150,4 +183,4 @@ with open("payload_icons.json", "w") as f:
     json.dump({"icons": {key: f"data:image/png;base64,{b64}"}}, f, indent=2)
     f.write("\n")
 
-print(f"Generated Oficina tools icon ({len(png)} bytes), icon_key={key}")
+print(f"Generated Oficina toolbox icon ({len(png)} bytes), icon_key={key}")
