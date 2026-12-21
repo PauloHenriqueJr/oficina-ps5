@@ -340,14 +340,14 @@
   </header>
 
   <nav class="tabs">
-    <span class="nav-hint" onclick="stepTab(-1)" title="Aba anterior (L1)">L1</span>
+    <button type="button" class="nav-hint" onclick="stepTab(-1)" aria-label="Aba anterior" title="Aba anterior">&lsaquo;</button>
     <button id="tbtn-home" class="active" onclick="showTab('home')">In&iacute;cio</button>
     <button id="tbtn-downloads" onclick="showTab('downloads')">Downloads</button>
     <button id="tbtn-saves" onclick="showTab('saves')">Saves</button>
     <button id="tbtn-files" onclick="showTab('files')">Arquivos</button>
     <button id="tbtn-logs" onclick="showTab('logs')">Logs</button>
     <button id="tbtn-settings" onclick="showTab('settings')">Ajustes</button>
-    <span class="nav-hint" onclick="stepTab(1)" title="Pr&oacute;xima aba (R1)">R1</span>
+    <button type="button" class="nav-hint" onclick="stepTab(1)" aria-label="Pr&oacute;xima aba" title="Pr&oacute;xima aba">&rsaquo;</button>
   </nav>
 
   <section id="tab-home">
@@ -377,6 +377,7 @@
         </div>
       </div>
     </div>
+    <div id="diskWarnHome" class="warn-box hide" style="margin:0 0 14px;"></div>
     <div class="storage-grid" id="storageGrid"></div>
     <div class="card">
       <div class="card-title" data-i18n="quick_actions">A&ccedil;&otilde;es r&aacute;pidas</div>
@@ -399,6 +400,7 @@
         <button class="btn warn sm" onclick="cancelCatch()">Cancelar</button>
       </div>
     </div>
+    <div id="diskWarnDl" class="warn-box hide" style="margin:0 0 14px;"></div>
     <div class="card">
       <label for="dlUrl">Link direto ou p&aacute;gina (HTTP / HTTPS)</label>
       <input id="dlUrl" type="url" placeholder="https://servidor.com/jogo.pkg">
@@ -414,9 +416,9 @@
           <input id="dlName" type="text" placeholder="Autom&aacute;tico">
         </div>
         <div class="col" style="max-width:190px;">
-          <label for="dlConns">Conex&otilde;es</label>
-          <select id="dlConns">
-            <option value="0" selected>Auto</option>
+          <label for="dlConns">Conex&otilde;es <span id="dlConnsHint" class="sub" style="font-weight:400;"></span></label>
+          <select id="dlConns" onchange="dlConnsTouched=true;">
+            <option value="0">Auto</option>
             <option value="1">1</option><option value="4">4</option>
             <option value="8">8</option><option value="16">16</option>
             <option value="32">32</option><option value="64">64</option>
@@ -704,7 +706,7 @@ var I18N = {
 function tr(k) { var c = ($('setLang') && $('setLang').value) || 'pt-BR'; var t = I18N[c] || I18N['pt-BR']; return t[k] || I18N['pt-BR'][k] || k; }
 
 var STATE_LBL = { queued:'Na fila', probing:'Conectando', downloading:'Baixando', paused:'Pausado', done:'Conclu\u00eddo', error:'Erro', cancelled:'Cancelado', installing:'Instalando' };
-var settingsLoaded = false, currentPanelUrl = '', lastQrUrl = '', lastStorage = [], allSaves = [], svFilter = 'all', logFilter = 'all', lastSavesPaused = false;
+var settingsLoaded = false, lastSettings = null, dlConnsTouched = false, dlDirTouched = false, currentPanelUrl = '', lastQrUrl = '', lastStorage = [], allSaves = [], svFilter = 'all', logFilter = 'all', lastSavesPaused = false;
 
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -865,7 +867,59 @@ if (document.addEventListener) {
 })();
 
 function copyPanelUrl() { if (currentPanelUrl && window.prompt) window.prompt('Link do Oficina:', currentPanelUrl); }
-function setFieldDir(id, d) { var el = $(id); if (el) el.value = d; if (id === 'dlDir') checkLowSpace(); }
+function setFieldDir(id, d) {
+  var el = $(id);
+  if (el) el.value = d;
+  if (id === 'dlDir') {
+    dlDirTouched = true;
+    checkLowSpace();
+    syncDlConnsForDir(d, false);
+  }
+}
+function isUsbDir(dir) {
+  return dir && (dir.indexOf('/mnt/usb') === 0 || dir.indexOf('/mnt/ext') === 0 || dir.indexOf('/usb') === 0);
+}
+function syncDlConnsForDir(dir, force) {
+  if (!lastSettings) return;
+  var defC = isUsbDir(dir) ? (lastSettings.default_conns_usb || 16) : (lastSettings.default_conns_internal || 16);
+  if ($('dlConnsHint')) $('dlConnsHint').textContent = '(padr\u00e3o: ' + defC + ')';
+  if ((force || !dlConnsTouched) && $('dlConns')) {
+    $('dlConns').value = String(defC);
+    dlConnsTouched = false;
+  }
+}
+function syncDownloadDefaults(s, resolvedDir, force) {
+  lastSettings = s;
+  var defd = resolvedDir || s.default_dir || '/data/downloads';
+  if ((force || !dlDirTouched) && $('dlDir')) {
+    $('dlDir').value = defd;
+    dlDirTouched = false;
+  }
+  if ($('dlInsecure') && (force || !settingsLoaded)) $('dlInsecure').checked = !!s.default_insecure;
+  syncDlConnsForDir($('dlDir') ? $('dlDir').value : defd, force);
+  checkLowSpace();
+}
+function renderDiskWarning(msg, kind) {
+  var ids = ['diskWarnHome', 'diskWarnDl'];
+  for (var i = 0; i < ids.length; i++) {
+    var box = $(ids[i]); if (!box) continue;
+    if (!msg) { box.className = 'warn-box hide'; box.innerHTML = ''; continue; }
+    box.className = 'warn-box';
+    if (kind === 'info') {
+      box.style.background = 'rgba(56,189,248,.12)';
+      box.style.borderColor = 'rgba(56,189,248,.38)';
+      box.style.color = '#bae6fd';
+    } else {
+      box.style.background = '';
+      box.style.borderColor = '';
+      box.style.color = '';
+    }
+    var btn = (kind === 'warn')
+      ? '<button class="btn warn sm" onclick="showTab(\'home\')">Escolher armazenamento</button>'
+      : '';
+    box.innerHTML = '<span>' + esc(msg) + '</span>' + btn;
+  }
+}
 
 function checkLowSpace() {
   var box = $('lowSpaceWarn'); if (!box || !lastStorage.length) return;
@@ -897,20 +951,26 @@ function poll() {
       $('qrUrl').textContent = currentPanelUrl;
     }
 
-    if (!settingsLoaded && d.settings) {
-      settingsLoaded = true;
-      var defd = d.resolved_dl_dir || d.settings.default_dir || '/data/downloads';
-      $('dlDir').value = defd; $('setDir').value = defd;
-      $('setLang').value = d.settings.lang || 'pt-BR'; applyLang();
-      $('setConnsInt').value = String(d.settings.default_conns_internal || 16);
-      $('setConnsUsb').value = String(d.settings.default_conns_usb || 16);
-      $('setInsecure').checked = !!d.settings.default_insecure;
-      $('dlInsecure').checked = !!d.settings.default_insecure;
-      $('setAutoResume').checked = !!d.settings.auto_resume_on_start;
-      $('setNotify').checked = !!d.settings.notify_toast;
-      $('setQuiet').checked = !!d.settings.quiet_notifications;
-      $('setPrioritize').checked = !!d.settings.prioritize_saves_usb;
+    if (d.settings) {
+      lastSettings = d.settings;
+      if (!settingsLoaded) {
+        var defd = d.resolved_dl_dir || d.settings.default_dir || '/data/downloads';
+        $('setDir').value = defd;
+        $('setLang').value = d.settings.lang || 'pt-BR'; applyLang();
+        $('setConnsInt').value = String(d.settings.default_conns_internal || 16);
+        $('setConnsUsb').value = String(d.settings.default_conns_usb || 16);
+        $('setInsecure').checked = !!d.settings.default_insecure;
+        $('setAutoResume').checked = !!d.settings.auto_resume_on_start;
+        $('setNotify').checked = !!d.settings.notify_toast;
+        $('setQuiet').checked = !!d.settings.quiet_notifications;
+        $('setPrioritize').checked = !!d.settings.prioritize_saves_usb;
+        syncDownloadDefaults(d.settings, d.resolved_dl_dir, true);
+        settingsLoaded = true;
+      } else {
+        syncDlConnsForDir($('dlDir') ? $('dlDir').value : d.resolved_dl_dir, false);
+      }
     }
+    renderDiskWarning(d.dl_disk_warning || '', d.dl_disk_warning_kind || '');
 
     $('catchBanner').className = d.catch_active ? 'card' : 'card hide';
     renderStorage(d.storage || [], d.resolved_dl_dir || '');
@@ -1121,8 +1181,14 @@ function installPkg(path, delAfter) {
 function setDlInternal(dir) {
   httpReq('POST', '/api/settings', { default_dir: dir, clear_dl_usb: true }, function (st) {
     if (st === 200) {
-      if ($('dlDir')) $('dlDir').value = dir;
       if ($('setDir')) $('setDir').value = dir;
+      if (lastSettings) {
+        lastSettings.default_dir = dir;
+        lastSettings.dl_usb_id = '';
+        syncDownloadDefaults(lastSettings, dir, true);
+      } else if ($('dlDir')) {
+        $('dlDir').value = dir;
+      }
       showToast('Downloads agora v\u00e3o para ' + dir + '!', 'ok');
     } else {
       showToast('Erro ao definir pasta interna.', 'err');
@@ -1132,7 +1198,14 @@ function setDlInternal(dir) {
 }
 function bindDlUsb(root) {
   httpReq('POST', '/api/disks/bind-downloads', { usb_root: root, subpath: 'homebrew' }, function (st) {
-    showToast(st === 200 ? ('Downloads vinculado a ' + root + '/homebrew!') : 'Erro ao vincular disco.', st === 200 ? 'ok' : 'err');
+    if (st === 200) {
+      var nd = root + '/homebrew';
+      if ($('setDir')) $('setDir').value = nd;
+      if (lastSettings) { lastSettings.default_dir = nd; syncDownloadDefaults(lastSettings, nd, true); }
+      showToast('Downloads vinculado a ' + nd + '!', 'ok');
+    } else {
+      showToast('Erro ao vincular disco.', 'err');
+    }
     poll();
   });
 }
@@ -1298,7 +1371,16 @@ function saveSettings() {
     notify_toast: $('setNotify').checked, quiet_notifications: $('setQuiet').checked,
     prioritize_saves_usb: $('setPrioritize').checked
   };
-  httpReq('POST', '/api/settings', p, function () { applyLang(); showToast('Ajustes salvos!', 'ok'); poll(); });
+  httpReq('POST', '/api/settings', p, function (st) {
+    if (st === 200) {
+      syncDownloadDefaults(p, p.default_dir, true);
+      applyLang();
+      showToast(tr('saved_toast'), 'ok');
+    } else {
+      showToast('Erro ao salvar ajustes.', 'err');
+    }
+    poll();
+  });
 }
 function loadSavesCfg() {
   httpReq('GET', '/api/saves/config', null, function (st, txt) {

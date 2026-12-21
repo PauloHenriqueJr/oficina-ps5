@@ -79,21 +79,61 @@ static void handle_get_status(int fd) {
     int ndisks = disks_scan(disks, MAX_DISKS);
     char resolved_dl[MAX_PATH_LEN];
     disks_resolve_dl_dir(resolved_dl, sizeof(resolved_dl));
+
+    /* Detect USB port swap or missing target disk so user never downloads to the wrong place silently */
+    char dl_warn[256] = "";
+    char dl_warn_kind[16] = "";
+    if (g_settings.dl_usb_id[0]) {
+        char found[64] = "";
+        if (!disks_find_by_marker(OFICINA_DL_MARKER, g_settings.dl_usb_id, found, sizeof(found))) {
+            snprintf(dl_warn, sizeof(dl_warn),
+                     "SSD vinculado para Downloads nao encontrado. Conecte o disco ou escolha outro destino antes de baixar (evita gravar no SSD interno por engano).");
+            strcpy(dl_warn_kind, "warn");
+        } else if (is_usb_path(g_settings.default_dir) && strncmp(g_settings.default_dir, found, strlen(found)) != 0) {
+            snprintf(dl_warn, sizeof(dl_warn),
+                     "O SSD de Downloads mudou de porta USB e foi ajustado automaticamente para %s/%s.",
+                     found, g_settings.dl_subpath[0] ? g_settings.dl_subpath : "homebrew");
+            strcpy(dl_warn_kind, "info");
+        }
+    } else if (is_usb_path(resolved_dl)) {
+        char root[32] = "";
+        const char *s1 = strchr(resolved_dl + 1, '/');
+        const char *s2 = s1 ? strchr(s1 + 1, '/') : NULL;
+        size_t rlen = s2 ? (size_t)(s2 - resolved_dl) : strlen(resolved_dl);
+        if (rlen >= sizeof(root)) rlen = sizeof(root) - 1;
+        memcpy(root, resolved_dl, rlen); root[rlen] = '\0';
+        bool mounted = false; int64_t fbytes = 0;
+        for (int i = 0; i < ndisks; i++) {
+            if (strcmp(disks[i].path, root) == 0) { mounted = true; fbytes = disks[i].free_bytes; break; }
+        }
+        if (!mounted) {
+            snprintf(dl_warn, sizeof(dl_warn),
+                     "Pasta padrao %s nao encontrada (a porta USB pode ter mudado ao reiniciar). Selecione e vincule o SSD na aba Inicio.",
+                     resolved_dl);
+            strcpy(dl_warn_kind, "warn");
+        } else if (fbytes < 1024LL * 1024LL * 1024LL) {
+            snprintf(dl_warn, sizeof(dl_warn),
+                     "O disco %s tem menos de 1 GB livre (a porta USB pode ter trocado ao reiniciar). Confirme o destino antes de baixar.",
+                     root);
+            strcpy(dl_warn_kind, "warn");
+        }
+    }
     pkg_status_json(pkg_json, 16384);
     saves_status_json(sv_json, 4096);
 
     pthread_mutex_lock(&g_mutex);
-    char dl_esc[MAX_PATH_LEN * 2], rd_esc[MAX_PATH_LEN * 2], l_esc[32], sub_esc[256];
+    char dl_esc[MAX_PATH_LEN * 2], rd_esc[MAX_PATH_LEN * 2], l_esc[32], sub_esc[256], w_esc[512];
     json_escape(dl_esc, sizeof(dl_esc), g_settings.default_dir);
     json_escape(rd_esc, sizeof(rd_esc), resolved_dl);
     json_escape(l_esc, sizeof(l_esc), g_settings.lang);
     json_escape(sub_esc, sizeof(sub_esc), g_settings.dl_subpath);
+    json_escape(w_esc, sizeof(w_esc), dl_warn);
 
     size_t pos = (size_t)snprintf(buf, cap,
         "{\"name\":\"" OFICINA_NAME "\",\"version\":\"" OFICINA_VERSION "\","
         "\"ip\":\"%s\",\"port\":%d,\"active_id\":%d,"
         "\"catch_active\":%s,\"catch_status\":\"%s\","
-        "\"resolved_dl_dir\":\"%s\","
+        "\"resolved_dl_dir\":\"%s\",\"dl_disk_warning\":\"%s\",\"dl_disk_warning_kind\":\"%s\","
         "\"settings\":{\"lang\":\"%s\",\"default_dir\":\"%s\",\"dl_usb_id\":\"%s\",\"dl_subpath\":\"%s\","
         "\"default_conns_internal\":%d,\"default_conns_usb\":%d,"
         "\"default_insecure\":%s,\"auto_resume_on_start\":%s,"
@@ -101,7 +141,7 @@ static void handle_get_status(int fd) {
         "\"storage\":[",
         g_local_ip, OFICINA_PORT, (int)g_active_dl_id,
         catch_is_active() ? "true" : "false", catch_status_str(),
-        rd_esc, l_esc, dl_esc, g_settings.dl_usb_id, sub_esc,
+        rd_esc, w_esc, dl_warn_kind, l_esc, dl_esc, g_settings.dl_usb_id, sub_esc,
         g_settings.default_conns_internal, g_settings.default_conns_usb,
         g_settings.default_insecure ? "true" : "false",
         g_settings.auto_resume_on_start ? "true" : "false",
