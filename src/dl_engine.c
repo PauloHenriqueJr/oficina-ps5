@@ -913,7 +913,7 @@ int dl_delete(int id, bool delete_file) {
     win_state_rm(id);
     if (delete_file) {
         unlink(part);
-        if (it->state != DL_STATE_DONE) unlink(path);
+        unlink(path);
     }
     for (int i = idx; i < g_item_count - 1; i++) g_items[i] = g_items[i + 1];
     g_item_count--;
