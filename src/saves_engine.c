@@ -268,9 +268,9 @@ static void pending_defer(const char *uid, const char *title, int ps5) {
     char gname[160] = "";
     resolve_game_name(title, NULL, gname, sizeof(gname));
     const char *label = gname[0] ? gname : title;
-    ps5_notify(tr_lang("Backup adiado (jogo aberto)", "Backup deferred (game active)", "Copia pospuesta (juego activo)",
-                       "Sauvegarde différée (jeu actif)", "Backup verschoben (Spiel aktiv)",
-                       "Backup rinviato (gioco attivo)", "バックアップ延期（ゲーム起動中）", "备份已推迟（游戏运行中）"), label, true);
+    ps5_notify(tr_lang("Oficina • Backup adiado", "Oficina • Backup deferred", "Oficina • Copia pospuesta",
+                       "Oficina • Sauvegarde différée", "Oficina • Backup verschoben",
+                       "Oficina • Backup rinviato", "Oficina • バックアップ延期", "Oficina • 备份已推迟"), label, true);
     log_msg("saves", "deferred %s (%s, game active)", label, title);
 }
 
