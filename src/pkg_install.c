@@ -51,6 +51,7 @@ static int (*fn_init)(void) = NULL;
 static int (*fn_term)(void) = NULL;
 static int (*fn_install)(InstMeta *, InstInfo *, InstPlaygo *) = NULL;
 static int (*fn_status)(const char *, InstStatus *) = NULL;
+static int (*fn_exists)(const char *, int *) = NULL;
 static bool g_syms_loaded = false;
 
 static pthread_mutex_t g_pkg_mtx = PTHREAD_MUTEX_INITIALIZER;
@@ -74,9 +75,36 @@ static bool load_pkg_syms(void) {
     fn_term    = (int (*)(void))resolve_sym("sceAppInstUtilTerminate");
     fn_install = (int (*)(InstMeta *, InstInfo *, InstPlaygo *))resolve_sym("sceAppInstUtilInstallByPackage");
     fn_status  = (int (*)(const char *, InstStatus *))resolve_sym("sceAppInstUtilGetInstallStatus");
-    log_msg("pkg", "libSceAppInstUtil symbols: init=%d term=%d install=%d status=%d",
-            fn_init ? 1 : 0, fn_term ? 1 : 0, fn_install ? 1 : 0, fn_status ? 1 : 0);
+    fn_exists  = (int (*)(const char *, int *))resolve_sym("sceAppInstUtilAppExists");
+    log_msg("pkg", "libSceAppInstUtil symbols: init=%d term=%d install=%d status=%d exists=%d",
+            fn_init ? 1 : 0, fn_term ? 1 : 0, fn_install ? 1 : 0, fn_status ? 1 : 0, fn_exists ? 1 : 0);
     return (fn_init && fn_install && fn_status);
+}
+
+static bool extract_title_id(const char *cid, char out[10]) {
+    out[0] = '\0';
+    if (!cid) return false;
+    const char *dash = strchr(cid, '-');
+    if (!dash || strlen(dash + 1) < 9) return false;
+    memcpy(out, dash + 1, 9);
+    out[9] = '\0';
+    return true;
+}
+
+static bool check_app_already_installed(const char *cid) {
+    char tid[10];
+    if (!extract_title_id(cid, tid)) return false;
+    char app_dir[64];
+    snprintf(app_dir, sizeof(app_dir), "/user/app/%s", tid);
+    if (access(app_dir, F_OK) == 0) return true;
+    if (fn_exists) {
+        int exists = 0;
+        pthread_mutex_lock(&g_appinst_mtx);
+        int rc = fn_exists(tid, &exists);
+        pthread_mutex_unlock(&g_appinst_mtx);
+        if (rc == 0 && exists != 0) return true;
+    }
+    return false;
 }
 
 static int submit_one(const char *path, const char *name, uint64_t authid,
@@ -212,6 +240,28 @@ void pkg_clear_finished(void) {
     pthread_mutex_unlock(&g_pkg_mtx);
 }
 
+int pkg_cancel(int id) {
+    int rc = -1;
+    pthread_mutex_lock(&g_pkg_mtx);
+    for (int i = 0; i < g_pkg_count; i++) {
+        if (g_pkg_jobs[i].id == id) {
+            if (g_pkg_jobs[i].state == PKG_QUEUED) {
+                g_pkg_jobs[i].state = PKG_ERROR;
+                snprintf(g_pkg_jobs[i].status_text, sizeof(g_pkg_jobs[i].status_text), "cancelled");
+                snprintf(g_pkg_jobs[i].error, sizeof(g_pkg_jobs[i].error), "Cancelado pelo usuario.");
+                g_pkg_jobs[i].updated_at = now_epoch_sec();
+                rc = 0;
+            } else if (g_pkg_jobs[i].state == PKG_INSTALLING) {
+                g_pkg_jobs[i].cancel_req = 1;
+                rc = 0;
+            }
+            break;
+        }
+    }
+    pthread_mutex_unlock(&g_pkg_mtx);
+    return rc;
+}
+
 void pkg_status_json(char *out, size_t out_sz) {
     pthread_mutex_lock(&g_pkg_mtx);
     size_t pos = (size_t)snprintf(out, out_sz, "[");
@@ -223,15 +273,18 @@ void pkg_status_json(char *out, size_t out_sz) {
         else if (j->state == PKG_DONE) st = "done";
         else if (j->state == PKG_ERROR) st = "error";
 
-        char nesc[MAX_NAME_LEN * 2], pesc[MAX_PATH_LEN * 2], eesc[MAX_ERR_LEN * 2];
+        char nesc[MAX_NAME_LEN * 2], pesc[MAX_PATH_LEN * 2], eesc[MAX_ERR_LEN * 2], sesc[64];
         json_escape(nesc, sizeof(nesc), j->name);
         json_escape(pesc, sizeof(pesc), j->path);
         json_escape(eesc, sizeof(eesc), j->error);
+        json_escape(sesc, sizeof(sesc), j->status_text);
 
         int el = snprintf(out + pos, out_sz - pos,
             "%s{\"id\":%d,\"name\":\"%s\",\"path\":\"%s\",\"content_id\":\"%s\","
-            "\"state\":\"%s\",\"delete_after\":%s,\"got\":%lld,\"total\":%lld,\"error\":\"%s\"}",
-            i > 0 ? "," : "", j->id, nesc, pesc, j->content_id, st,
+            "\"state\":\"%s\",\"status_text\":\"%s\",\"local_percent\":%d,"
+            "\"already_installed\":%s,\"delete_after\":%s,\"got\":%lld,\"total\":%lld,\"error\":\"%s\"}",
+            i > 0 ? "," : "", j->id, nesc, pesc, j->content_id, st, sesc,
+            j->local_percent, j->already_installed ? "true" : "false",
             j->delete_after ? "true" : "false",
             (long long)j->got, (long long)j->total, eesc);
         if (el > 0 && pos + (size_t)el + 8 < out_sz) pos += (size_t)el;
@@ -286,41 +339,93 @@ void *pkg_worker_thread(void *arg) {
             continue;
         }
 
+        bool already = check_app_already_installed(cid);
         pthread_mutex_lock(&g_pkg_mtx);
         snprintf(g_pkg_jobs[idx].content_id, sizeof(g_pkg_jobs[idx].content_id), "%s", cid);
+        g_pkg_jobs[idx].already_installed = already;
         pthread_mutex_unlock(&g_pkg_mtx);
-        log_msg("pkg", "submitted %s (content_id=%s)", name, cid);
+        log_msg("pkg", "submitted %s (content_id=%s already_installed=%d)", name, cid, already ? 1 : 0);
 
-        bool finished = false, ok = false;
+        bool finished = false, ok = false, cancelled = false;
         char fail_msg[MAX_ERR_LEN] = "";
-        int miss = 0;
+        char last_st[32] = "";
+        int miss = 0, ticks = 0;
+        int64_t last_got = -1;
         while (g_running && !finished) {
             usleep(1000 * 1000);
+            ticks++;
+
+            pthread_mutex_lock(&g_pkg_mtx);
+            bool creq = (g_pkg_jobs[idx].cancel_req != 0);
+            pthread_mutex_unlock(&g_pkg_mtx);
+            if (creq) {
+                cancelled = true;
+                finished = true;
+                ok = false;
+                snprintf(fail_msg, sizeof(fail_msg), "Monitoramento cancelado pelo usuario (verifique a fila de Downloads do PS5).");
+                break;
+            }
+
             InstStatus st;
-            if (install_poll(cid, &st) != 0) {
+            int prc = install_poll(cid, &st);
+            if (prc != 0) {
+                if (miss == 0 || (miss % 5 == 0)) {
+                    log_msg("pkg", "poll %s returned 0x%08x (miss=%d)", name, (unsigned)prc, miss + 1);
+                }
                 if (++miss >= 15) {
-                    /* Installer finished or removed from active queue */
                     finished = true;
                     ok = true;
                 }
                 continue;
             }
             miss = 0;
+
+            if (strcmp(last_st, st.status) != 0 || (ticks % 5 == 0 && (int64_t)st.got != last_got) || ticks == 1 || (ticks % 15 == 0)) {
+                log_msg("pkg", "status %s: st='%s' src='%s' got=%llu total=%llu pct=%d promote=%u copy_only=%d err=0x%08x '%s'",
+                        name, st.status, st.source,
+                        (unsigned long long)st.got, (unsigned long long)st.total,
+                        (int)st.local_percent, (unsigned)st.promote, st.copy_only ? 1 : 0,
+                        (unsigned)st.error.code, st.error.text);
+                snprintf(last_st, sizeof(last_st), "%.31s", st.status);
+                last_got = (int64_t)st.got;
+            }
+
             pthread_mutex_lock(&g_pkg_mtx);
             if (st.total > 0) g_pkg_jobs[idx].total = (int64_t)st.total;
-            g_pkg_jobs[idx].got = (int64_t)st.got;
+            g_pkg_jobs[idx].local_percent = (int)st.local_percent;
+            snprintf(g_pkg_jobs[idx].status_text, sizeof(g_pkg_jobs[idx].status_text), "%.31s", st.status);
+            if (st.got > 0) {
+                g_pkg_jobs[idx].got = (int64_t)st.got;
+            } else if (st.local_percent > 0 && g_pkg_jobs[idx].total > 0) {
+                g_pkg_jobs[idx].got = (g_pkg_jobs[idx].total * (int64_t)st.local_percent) / 100;
+            } else {
+                g_pkg_jobs[idx].got = 0;
+            }
             g_pkg_jobs[idx].updated_at = now_epoch_sec();
             pthread_mutex_unlock(&g_pkg_mtx);
 
-            if (strcasecmp(st.status, "installed") == 0 || strcasecmp(st.status, "complete") == 0 ||
-                (st.total > 0 && st.got >= st.total && st.error.code == 0 && strcasecmp(st.status, "installing") != 0)) {
+            bool active_st = (strcasecmp(st.status, "installing") == 0 ||
+                              strcasecmp(st.status, "copying") == 0 ||
+                              strcasecmp(st.status, "downloading") == 0 ||
+                              strcasecmp(st.status, "preparing") == 0);
+            if (strcasecmp(st.status, "installed") == 0 ||
+                strcasecmp(st.status, "complete") == 0 ||
+                strcasecmp(st.status, "completed") == 0 ||
+                strcasecmp(st.status, "playable") == 0 ||
+                (st.total > 0 && st.got >= st.total && st.error.code == 0 && !active_st)) {
                 finished = true;
                 ok = true;
-            } else if (st.error.code != 0 || strcasecmp(st.status, "failed") == 0 || strcasecmp(st.status, "error") == 0) {
+            } else if (st.error.code != 0 ||
+                       strcasecmp(st.status, "failed") == 0 ||
+                       strcasecmp(st.status, "error") == 0 ||
+                       strcasecmp(st.status, "canceled") == 0 ||
+                       strcasecmp(st.status, "cancelled") == 0 ||
+                       strcasecmp(st.status, "stopped") == 0) {
                 finished = true;
                 ok = false;
                 snprintf(fail_msg, sizeof(fail_msg), "Erro de instalacao (0x%08x): %.120s",
-                         (unsigned)st.error.code, st.error.text);
+                         (unsigned)st.error.code,
+                         st.error.text[0] ? st.error.text : (st.status[0] ? st.status : "falha no AppInstUtil"));
             }
         }
         install_release();
@@ -329,7 +434,8 @@ void *pkg_worker_thread(void *arg) {
         if (ok) {
             g_pkg_jobs[idx].state = PKG_DONE;
             g_pkg_jobs[idx].got = g_pkg_jobs[idx].total;
-            if (del_after) {
+            g_pkg_jobs[idx].local_percent = 100;
+            if (del_after && !cancelled) {
                 if (unlink(path) == 0) log_msg("pkg", "deleted pkg after install: %s", path);
             }
         } else {

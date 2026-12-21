@@ -801,9 +801,11 @@ function renderPkgJobs(list) {
   var box = $('pkgBox'); if (!list.length) { box.innerHTML = ''; return; }
   var h = '<div class="card"><div class="card-title"><span>Instala\u00e7\u00e3o de FPKG</span><button class="btn sec sm" onclick="httpReq(\'POST\',\'/api/pkg/clear\',{},poll)">Limpar conclu\u00eddos</button></div>';
   for (var i = list.length - 1; i >= 0; i--) {
-    var j = list[i], pct = j.total > 0 ? Math.min(100, (j.got / j.total) * 100) : 0;
-    h += '<div class="item" style="margin-bottom:8px;"><div class="item-head"><div class="item-name">' + esc(j.name) + '</div><span class="badge b-' + j.state + '">' + (STATE_LBL[j.state] || j.state) + '</span></div>' +
-         '<div class="stats"><span>' + fmtBytes(j.got) + ' / ' + fmtBytes(j.total) + ' (' + pct.toFixed(0) + '%)</span><span>' + esc(j.content_id) + '</span></div>' +
+    var j = list[i], pct = j.total > 0 ? Math.min(100, (j.got / j.total) * 100) : (j.local_percent || 0);
+    var extra = (j.status_text ? (' \u2022 ' + esc(j.status_text)) : '') + (j.already_installed ? ' \u2022 j\u00e1 instalado (atualiza\u00e7\u00e3o/reinstala\u00e7\u00e3o)' : '');
+    var cbtn = (j.state === 'queued' || j.state === 'installing') ? (' <button class="btn danger sm" onclick="httpReq(\'POST\',\'/api/pkg/cancel\',{id:' + j.id + '},poll)">Cancelar</button>') : '';
+    h += '<div class="item" style="margin-bottom:8px;"><div class="item-head"><div class="item-name">' + esc(j.name) + '</div><div><span class="badge b-' + j.state + '">' + (STATE_LBL[j.state] || j.state) + '</span>' + cbtn + '</div></div>' +
+         '<div class="stats"><span>' + fmtBytes(j.got) + ' / ' + fmtBytes(j.total) + ' (' + pct.toFixed(0) + '%)' + extra + '</span><span>' + esc(j.content_id) + '</span></div>' +
          '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
          (j.error ? '<div class="dl-err">' + esc(j.error) + '</div>' : '') + '</div>';
   }

@@ -326,6 +326,10 @@ static void handle_client(int fd) {
         }
     } else if (strcmp(method, "POST") == 0 && strcmp(target, "/api/pkg/clear") == 0) {
         pkg_clear_finished(); send_json(fd, 200, "{\"ok\":true}");
+    } else if (strcmp(method, "POST") == 0 && strcmp(target, "/api/pkg/cancel") == 0) {
+        int jid = json_get_int(body, "id", 0);
+        if (jid > 0 && pkg_cancel(jid) == 0) send_json(fd, 200, "{\"ok\":true}");
+        else send_json(fd, 404, "{\"error\":\"Tarefa nao encontrada.\"}");
     } else if (strcmp(method, "GET") == 0 && strcmp(target, "/api/saves/list") == 0) {
         char *buf = (char *)malloc(131072);
         if (buf) { saves_list_json(buf, 131072); send_resp(fd, 200, "OK", "application/json; charset=utf-8", buf, strlen(buf)); free(buf); }

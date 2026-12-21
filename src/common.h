@@ -102,9 +102,13 @@ typedef struct {
     char     path[MAX_PATH_LEN + MAX_NAME_LEN];
     char     name[MAX_NAME_LEN];
     char     content_id[64];
+    char     status_text[32];
     char     error[MAX_ERR_LEN];
     PkgState state;
     bool     delete_after;
+    bool     already_installed;
+    volatile int cancel_req;
+    int      local_percent;
     int64_t  got;
     int64_t  total;
     int64_t  updated_at;
@@ -227,6 +231,7 @@ int         debrid_unrestrict(const char *provider, const char *link,
 
 /* pkg_install.c */
 int         pkg_enqueue(const char *path, bool delete_after, char *err, size_t err_sz);
+int         pkg_cancel(int id);
 void        pkg_status_json(char *out, size_t out_sz);
 void        pkg_clear_finished(void);
 void       *pkg_worker_thread(void *arg);
