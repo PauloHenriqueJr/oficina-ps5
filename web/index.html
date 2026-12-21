@@ -595,9 +595,27 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="debridCard">
       <div class="card-title">Chaves Debrid (opcionais)</div>
-      <div class="set-sec-sub">Salvas apenas localmente em /data/oficina/debrid.json. Nunca s&atilde;o exibidas de volta nem registradas em logs.</div>
+      <div class="set-sec-sub">Conecte escaneando pelo celular (sem digitar chave no controle). As chaves ficam apenas em /data/oficina/debrid.json e nunca s&atilde;o exibidas de volta.</div>
+      <div style="background:rgba(6,11,20,.65);border:1px solid rgba(56,189,248,.22);border-radius:14px;padding:14px 16px;margin-bottom:14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+        <div style="flex:1;min-width:220px;">
+          <div style="font-weight:700;font-size:14px;color:#e0f2fe;margin-bottom:4px;">Conectar r&aacute;pido pelo celular</div>
+          <div class="sub" style="margin-bottom:10px;">Real-Debrid e AllDebrid fazem login direto por QR Code. Para TorBox e Premiumize, o QR abre esta tela no celular para voc&ecirc; colar a chave com 1 toque.</div>
+          <div class="btns" style="margin-top:0;">
+            <button type="button" class="btn sm" onclick="startDebridQr('realdebrid')">QR Real-Debrid</button>
+            <button type="button" class="btn sm" onclick="startDebridQr('alldebrid')">QR AllDebrid</button>
+            <button type="button" class="btn sec sm" onclick="showMobileDebridQr()">QR Celular (TorBox / Premiumize)</button>
+            <button type="button" class="btn warn sm hide" id="btnDebQrCancel" onclick="cancelDebridQr()">Cancelar</button>
+          </div>
+          <div id="debQrMsg" class="sub" style="margin-top:8px;color:#7dd3fc;"></div>
+        </div>
+        <div id="debQrWrap" class="hide" style="text-align:center;">
+          <div class="qr-box" id="debQrBox" style="width:132px;height:132px;margin:0 auto 6px;"></div>
+          <div id="debQrCode" style="font-size:15px;font-weight:800;letter-spacing:.12em;color:#fff;"></div>
+          <div id="debQrUrl" class="qr-url" style="max-width:160px;"></div>
+        </div>
+      </div>
       <div class="row" style="margin-top:0;">
         <div class="col">
           <label for="debProvider">Provedor padr&atilde;o</label>
@@ -608,12 +626,12 @@
             <option value="premiumize">Premiumize</option>
           </select>
         </div>
-        <div class="col"><label>Real-Debrid <span id="st-rd" class="status-pill off">n&atilde;o configurada</span></label><input id="keyRd" type="password" placeholder="Em branco mant&eacute;m atual"></div>
-        <div class="col"><label>TorBox <span id="st-tb" class="status-pill off">n&atilde;o configurada</span></label><input id="keyTb" type="password" placeholder="Em branco mant&eacute;m atual"></div>
+        <div class="col"><label>Real-Debrid <span id="st-rd" class="status-pill off">n&atilde;o configurada</span></label><input id="keyRd" type="password" placeholder="Use QR acima ou cole a chave"></div>
+        <div class="col"><label>TorBox <span id="st-tb" class="status-pill off">n&atilde;o configurada</span> <a href="https://torbox.app/settings" target="_blank" style="color:#7dd3fc;font-size:11px;margin-left:4px;text-decoration:none;">Pegar chave &#8599;</a></label><input id="keyTb" type="password" placeholder="Em branco mant&eacute;m atual"></div>
       </div>
       <div class="row">
-        <div class="col"><label>AllDebrid <span id="st-ad" class="status-pill off">n&atilde;o configurada</span></label><input id="keyAd" type="password" placeholder="Em branco mant&eacute;m atual"></div>
-        <div class="col"><label>Premiumize <span id="st-pm" class="status-pill off">n&atilde;o configurada</span></label><input id="keyPm" type="password" placeholder="Em branco mant&eacute;m atual"></div>
+        <div class="col"><label>AllDebrid <span id="st-ad" class="status-pill off">n&atilde;o configurada</span></label><input id="keyAd" type="password" placeholder="Use QR acima ou cole a chave"></div>
+        <div class="col"><label>Premiumize <span id="st-pm" class="status-pill off">n&atilde;o configurada</span> <a href="https://www.premiumize.me/account" target="_blank" style="color:#7dd3fc;font-size:11px;margin-left:4px;text-decoration:none;">Pegar chave &#8599;</a></label><input id="keyPm" type="password" placeholder="Em branco mant&eacute;m atual"></div>
       </div>
       <div class="set-divider"></div>
       <div class="actions-row">
@@ -1492,11 +1510,74 @@ function saveDebridKeys() {
     showToast('Chaves Debrid salvas!', 'ok'); loadDebridStatus();
   });
 }
+var debQrTimer = null;
+function renderDebQr(url, code, msg) {
+  $('debQrWrap').className = '';
+  $('debQrBox').innerHTML = QREnc.toSvg(url);
+  $('debQrCode').textContent = code || '';
+  $('debQrUrl').textContent = url || '';
+  $('debQrMsg').textContent = msg || '';
+  $('btnDebQrCancel').className = 'btn warn sm';
+}
+function stopDebQrTimer() {
+  if (debQrTimer) { clearInterval(debQrTimer); debQrTimer = null; }
+}
+function cancelDebridQr() {
+  stopDebQrTimer();
+  httpReq('POST', '/api/debrid/auth/cancel', {}, function () {});
+  $('debQrWrap').className = 'hide';
+  $('btnDebQrCancel').className = 'btn warn sm hide';
+  $('debQrMsg').textContent = '';
+}
+function showMobileDebridQr() {
+  stopDebQrTimer();
+  var u = (currentPanelUrl || (window.location.protocol + '//' + window.location.host + '/')).replace(/#.*$/, '') + '#debrid';
+  renderDebQr(u, 'CELULAR', 'Escaneie para abrir direto em Chaves Debrid no seu celular e colar a chave (TorBox / Premiumize / outros).');
+}
+function startDebridQr(provider) {
+  stopDebQrTimer();
+  $('debQrMsg').textContent = 'Gerando QR Code de login...';
+  httpReq('POST', '/api/debrid/auth/start', { provider: provider }, function (st, txt) {
+    var j = {}; try { j = JSON.parse(txt); } catch (e) {}
+    if (st !== 200 || !j.url) {
+      $('debQrMsg').textContent = j.error || 'Erro ao iniciar login por QR Code.';
+      showToast(j.error || 'Erro ao iniciar login por QR Code.', 'err');
+      return;
+    }
+    var lbl = provider === 'realdebrid' ? 'Real-Debrid' : 'AllDebrid';
+    renderDebQr(j.url, j.user_code || '', 'Escaneie com o celular e autorize sua conta ' + lbl + '. Aguardando confirma\u00e7\u00e3o...');
+    debQrTimer = setInterval(function () {
+      httpReq('GET', '/api/debrid/auth/poll', null, function (pst, ptxt) {
+        if (pst !== 200) return;
+        var pj = {}; try { pj = JSON.parse(ptxt); } catch (e) {}
+        if (pj.state === 'connected') {
+          stopDebQrTimer();
+          $('debQrWrap').className = 'hide';
+          $('btnDebQrCancel').className = 'btn warn sm hide';
+          $('debQrMsg').textContent = lbl + ' conectado com sucesso!';
+          showToast(lbl + ' conectado via QR Code!', 'ok');
+          loadDebridStatus();
+        } else if (pj.state === 'error') {
+          stopDebQrTimer();
+          $('debQrMsg').textContent = pj.error || 'Falha na autoriza\u00e7\u00e3o.';
+          showToast(pj.error || 'Falha ao conectar ' + lbl + '.', 'err');
+        }
+      });
+    }, 3000);
+  });
+}
 function reinstallTile() { httpReq('POST', '/api/launcher/reinstall', {}, function (st) { showToast(st === 200 ? 'Atalho OFIC00001 atualizado!' : 'Falha ao atualizar atalho.', st === 200 ? 'ok' : 'err'); }); }
 function shutdownApp() { if (confirm('Encerrar o Oficina no PS5?')) httpReq('POST', '/api/shutdown', {}, function () {}); }
 
 poll();
 setInterval(poll, 1500);
+if (window.location.hash === '#debrid') {
+  showTab('settings');
+  setTimeout(function () {
+    var c = $('debridCard');
+    if (c && c.scrollIntoView) { try { c.scrollIntoView({ behavior: 'smooth' }); } catch (e) { c.scrollIntoView(); } }
+  }, 300);
+}
 </script>
 </body>
 </html>

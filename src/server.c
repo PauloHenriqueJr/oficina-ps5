@@ -444,6 +444,18 @@ static void handle_client(int fd) {
         debrid_save();
         pthread_mutex_unlock(&g_mutex);
         send_json(fd, 200, "{\"ok\":true}");
+    } else if (strcmp(method, "POST") == 0 && strcmp(target, "/api/debrid/auth/start") == 0) {
+        char prov[32] = "", resp[1536] = "";
+        json_get_string(body, "provider", prov, sizeof(prov));
+        int rc = debrid_auth_start(prov, resp, sizeof(resp));
+        send_json(fd, rc == 0 ? 200 : 400, resp);
+    } else if (strcmp(method, "GET") == 0 && strcmp(target, "/api/debrid/auth/poll") == 0) {
+        char resp[512] = "";
+        debrid_auth_poll(resp, sizeof(resp));
+        send_json(fd, 200, resp);
+    } else if (strcmp(method, "POST") == 0 && strcmp(target, "/api/debrid/auth/cancel") == 0) {
+        debrid_auth_cancel();
+        send_json(fd, 200, "{\"ok\":true}");
     } else if (strcmp(method, "POST") == 0 && strcmp(target, "/api/debrid/download") == 0) {
         char provider[32] = "", link[MAX_URL_LEN] = "", dir[MAX_PATH_LEN] = "";
         char out_url[MAX_URL_LEN] = "", out_name[MAX_NAME_LEN] = "", out_err[MAX_ERR_LEN] = "";

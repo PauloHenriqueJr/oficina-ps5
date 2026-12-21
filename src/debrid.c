@@ -149,3 +149,175 @@ done:
     free(resp); free(enc); free(body);
     return rc;
 }
+
+/* Device-code / PIN QR login for Real-Debrid and AllDebrid */
+#define RD_CLIENT_ID "X245A4XAIBGVM"
+
+static struct {
+    bool active;
+    char provider[32];
+    char device_code[256];
+    char user_code[64];
+    char check_token[256];
+    char verify_url[512];
+} g_deb_auth;
+
+void debrid_auth_cancel(void) {
+    pthread_mutex_lock(&g_mutex);
+    memset(&g_deb_auth, 0, sizeof(g_deb_auth));
+    pthread_mutex_unlock(&g_mutex);
+}
+
+int debrid_auth_start(const char *provider, char *out_json, size_t out_sz) {
+    if (!provider) provider = "";
+    char *resp = (char *)malloc(16384);
+    if (!resp) { snprintf(out_json, out_sz, "{\"error\":\"Sem memoria.\"}"); return -1; }
+    int status = 0;
+
+    if (strcmp(provider, "realdebrid") == 0) {
+        int rc = http_get_text("https://api.real-debrid.com/oauth/v2/device/code?client_id=" RD_CLIENT_ID "&new_credentials=yes",
+                               NULL, resp, 16384, &status);
+        char dcode[256] = "", ucode[64] = "", vurl[512] = "", dvurl[512] = "";
+        if (rc != 0 || status != 200 ||
+            json_get_string(resp, "device_code", dcode, sizeof(dcode)) != 0 || !dcode[0]) {
+            free(resp);
+            snprintf(out_json, out_sz, "{\"error\":\"Falha ao iniciar login no Real-Debrid (HTTP %d).\"}", status);
+            return -1;
+        }
+        json_get_string(resp, "user_code", ucode, sizeof(ucode));
+        json_get_string(resp, "verification_url", vurl, sizeof(vurl));
+        json_get_string(resp, "direct_verification_url", dvurl, sizeof(dvurl));
+        const char *qr_url = dvurl[0] ? dvurl : (vurl[0] ? vurl : "https://real-debrid.com/device");
+        pthread_mutex_lock(&g_mutex);
+        memset(&g_deb_auth, 0, sizeof(g_deb_auth));
+        g_deb_auth.active = true;
+        strcpy(g_deb_auth.provider, "realdebrid");
+        snprintf(g_deb_auth.device_code, sizeof(g_deb_auth.device_code), "%s", dcode);
+        snprintf(g_deb_auth.user_code, sizeof(g_deb_auth.user_code), "%s", ucode);
+        snprintf(g_deb_auth.verify_url, sizeof(g_deb_auth.verify_url), "%s", qr_url);
+        pthread_mutex_unlock(&g_mutex);
+        char uesc[1024], cesc[128];
+        json_escape(uesc, sizeof(uesc), qr_url);
+        json_escape(cesc, sizeof(cesc), ucode);
+        snprintf(out_json, out_sz, "{\"ok\":true,\"provider\":\"realdebrid\",\"user_code\":\"%s\",\"url\":\"%s\"}", cesc, uesc);
+        free(resp);
+        return 0;
+    }
+
+    if (strcmp(provider, "alldebrid") == 0) {
+        int rc = http_get_text("https://api.alldebrid.com/v4/pin/get?agent=Oficina", NULL, resp, 16384, &status);
+        char pin[64] = "", chk[256] = "", uurl[512] = "";
+        if (rc != 0 || status != 200 ||
+            json_get_string(resp, "pin", pin, sizeof(pin)) != 0 || !pin[0] ||
+            json_get_string(resp, "check", chk, sizeof(chk)) != 0 || !chk[0]) {
+            free(resp);
+            snprintf(out_json, out_sz, "{\"error\":\"Falha ao iniciar login no AllDebrid (HTTP %d).\"}", status);
+            return -1;
+        }
+        json_get_string(resp, "user_url", uurl, sizeof(uurl));
+        if (!uurl[0]) snprintf(uurl, sizeof(uurl), "https://alldebrid.com/pin?pin=%s", pin);
+        pthread_mutex_lock(&g_mutex);
+        memset(&g_deb_auth, 0, sizeof(g_deb_auth));
+        g_deb_auth.active = true;
+        strcpy(g_deb_auth.provider, "alldebrid");
+        snprintf(g_deb_auth.user_code, sizeof(g_deb_auth.user_code), "%s", pin);
+        snprintf(g_deb_auth.check_token, sizeof(g_deb_auth.check_token), "%s", chk);
+        snprintf(g_deb_auth.verify_url, sizeof(g_deb_auth.verify_url), "%s", uurl);
+        pthread_mutex_unlock(&g_mutex);
+        char uesc[1024], cesc[128];
+        json_escape(uesc, sizeof(uesc), uurl);
+        json_escape(cesc, sizeof(cesc), pin);
+        snprintf(out_json, out_sz, "{\"ok\":true,\"provider\":\"alldebrid\",\"user_code\":\"%s\",\"url\":\"%s\"}", cesc, uesc);
+        free(resp);
+        return 0;
+    }
+
+    free(resp);
+    snprintf(out_json, out_sz, "{\"error\":\"Provedor nao suporta login OAuth direto.\"}");
+    return -1;
+}
+
+int debrid_auth_poll(char *out_json, size_t out_sz) {
+    char prov[32] = "", dcode[256] = "", ucode[64] = "", chk[256] = "";
+    pthread_mutex_lock(&g_mutex);
+    if (!g_deb_auth.active) {
+        pthread_mutex_unlock(&g_mutex);
+        snprintf(out_json, out_sz, "{\"state\":\"idle\"}");
+        return 0;
+    }
+    strcpy(prov, g_deb_auth.provider);
+    strcpy(dcode, g_deb_auth.device_code);
+    strcpy(ucode, g_deb_auth.user_code);
+    strcpy(chk, g_deb_auth.check_token);
+    pthread_mutex_unlock(&g_mutex);
+
+    char *resp = (char *)malloc(16384);
+    char *url = (char *)malloc(1024);
+    char *body = (char *)malloc(1024);
+    if (!resp || !url || !body) { free(resp); free(url); free(body); snprintf(out_json, out_sz, "{\"state\":\"pending\"}"); return 0; }
+    int status = 0;
+
+    if (strcmp(prov, "realdebrid") == 0) {
+        snprintf(url, 1024, "https://api.real-debrid.com/oauth/v2/device/credentials?client_id=" RD_CLIENT_ID "&code=%s", dcode);
+        int rc = http_get_text(url, NULL, resp, 16384, &status);
+        char cid[128] = "", csec[128] = "";
+        if (rc == 0 && status == 200 &&
+            json_get_string(resp, "client_id", cid, sizeof(cid)) == 0 && cid[0] &&
+            json_get_string(resp, "client_secret", csec, sizeof(csec)) == 0 && csec[0]) {
+            char ecid[256], ecsec[256], ecode[512];
+            url_encode(ecid, sizeof(ecid), cid);
+            url_encode(ecsec, sizeof(ecsec), csec);
+            url_encode(ecode, sizeof(ecode), dcode);
+            snprintf(body, 1024, "client_id=%s&client_secret=%s&code=%s&grant_type=http%%3A%%2F%%2Foauth.net%%2Fgrant_type%%2Fdevice%%2F1.0",
+                     ecid, ecsec, ecode);
+            int trc = http_post_form("https://api.real-debrid.com/oauth/v2/token", NULL,
+                                     "application/x-www-form-urlencoded", body, resp, 16384, &status);
+            char tok[256] = "";
+            if (trc == 0 && status == 200 && json_get_string(resp, "access_token", tok, sizeof(tok)) == 0 && tok[0]) {
+                pthread_mutex_lock(&g_mutex);
+                strncpy(g_debrid.realdebrid_key, tok, sizeof(g_debrid.realdebrid_key) - 1);
+                strcpy(g_debrid.active_provider, "realdebrid");
+                debrid_save();
+                memset(&g_deb_auth, 0, sizeof(g_deb_auth));
+                pthread_mutex_unlock(&g_mutex);
+                log_msg("debrid", "Real-Debrid connected via QR device login");
+                snprintf(out_json, out_sz, "{\"state\":\"connected\",\"provider\":\"realdebrid\"}");
+                free(resp); free(url); free(body);
+                return 0;
+            }
+            snprintf(out_json, out_sz, "{\"state\":\"error\",\"error\":\"Falha ao obter token do Real-Debrid.\"}");
+            free(resp); free(url); free(body);
+            return 0;
+        }
+        snprintf(out_json, out_sz, "{\"state\":\"pending\",\"provider\":\"realdebrid\"}");
+        free(resp); free(url); free(body);
+        return 0;
+    }
+
+    if (strcmp(prov, "alldebrid") == 0) {
+        snprintf(url, 1024, "https://api.alldebrid.com/v4/pin/check?agent=Oficina&check=%s&pin=%s", chk, ucode);
+        int rc = http_get_text(url, NULL, resp, 16384, &status);
+        char key[256] = "";
+        if (rc == 0 && status == 200 &&
+            json_get_bool(resp, "activated", false) &&
+            json_get_string(resp, "apikey", key, sizeof(key)) == 0 && key[0]) {
+            pthread_mutex_lock(&g_mutex);
+            strncpy(g_debrid.alldebrid_key, key, sizeof(g_debrid.alldebrid_key) - 1);
+            strcpy(g_debrid.active_provider, "alldebrid");
+            debrid_save();
+            memset(&g_deb_auth, 0, sizeof(g_deb_auth));
+            pthread_mutex_unlock(&g_mutex);
+            log_msg("debrid", "AllDebrid connected via QR PIN login");
+            snprintf(out_json, out_sz, "{\"state\":\"connected\",\"provider\":\"alldebrid\"}");
+            free(resp); free(url); free(body);
+            return 0;
+        }
+        snprintf(out_json, out_sz, "{\"state\":\"pending\",\"provider\":\"alldebrid\"}");
+        free(resp); free(url); free(body);
+        return 0;
+    }
+
+    free(resp); free(url); free(body);
+    snprintf(out_json, out_sz, "{\"state\":\"idle\"}");
+    return 0;
+}

@@ -7,7 +7,7 @@
 #include <pthread.h>
 
 #define OFICINA_NAME           "Oficina"
-#define OFICINA_VERSION        "1.0.4"
+#define OFICINA_VERSION        "1.0.5"
 #define OFICINA_PORT           8136
 #define OFICINA_TITLE_ID       "OFIC00001"
 #define OFICINA_DATA_DIR       "/data/oficina"
@@ -230,6 +230,9 @@ int         debrid_unrestrict(const char *provider, const char *link,
                               char *out_url, size_t out_url_sz,
                               char *out_name, size_t out_name_sz,
                               char *out_err, size_t out_err_sz);
+int         debrid_auth_start(const char *provider, char *out_json, size_t out_sz);
+int         debrid_auth_poll(char *out_json, size_t out_sz);
+void        debrid_auth_cancel(void);
 
 /* pkg_install.c */
 int         pkg_enqueue(const char *path, bool delete_after, char *err, size_t err_sz);
