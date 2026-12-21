@@ -984,7 +984,8 @@ static int64_t win_claim_chunk(WinCtx *ctx) {
     return rc;
 }
 
-static void win_release_failed(WinCtx *ctx, int64_t cidx, size_t partial, int wi, const char *reason) {
+static bool win_release_failed(WinCtx *ctx, int64_t cidx, size_t partial, int wi, const char *reason) {
+    bool retire_worker = false;
     pthread_mutex_lock(&ctx->mtx);
     if (partial > 0) {
         ctx->recv_bytes -= (int64_t)partial;
@@ -994,10 +995,16 @@ static void win_release_failed(WinCtx *ctx, int64_t cidx, size_t partial, int wi
     ctx->slots[si].state = WS_EMPTY; ctx->slots[si].len = 0;
     if (ctx->retry_count < MAX_CONNS) ctx->retry_queue[ctx->retry_count++] = cidx;
     if (ctx->chunk_fails[wi] >= MAX_CHUNK_FAILS && !ctx->any_err) {
-        ctx->any_err = 1; ctx->stop_flag = 1;
-        snprintf(ctx->err, sizeof(ctx->err), "%s", reason);
+        if (ctx->running >= 3) {
+            /* Retire just this bad connection; healthy workers will finish the chunk */
+            retire_worker = true;
+        } else {
+            ctx->any_err = 1; ctx->stop_flag = 1;
+            snprintf(ctx->err, sizeof(ctx->err), "%s", reason);
+        }
     }
     pthread_mutex_unlock(&ctx->mtx);
+    return retire_worker;
 }
 
 static bool write_sequential(int fd, const unsigned char *buf, size_t len, int *err_out) {
@@ -1073,7 +1080,7 @@ static void *win_worker(void *arg) {
         if (!keep_ensure(&kc, ctx->url, ctx->insecure, &ec)) {
             ctx->chunk_fails[wi] = ++fails;
             char em[128]; snprintf(em, sizeof(em), "Conexao %d falhou (0x%08x).", wi + 1, (unsigned)ec);
-            win_release_failed(ctx, cidx, 0, wi, em);
+            if (win_release_failed(ctx, cidx, 0, wi, em)) break;
             usleep(500 * 1000);
             continue;
         }
@@ -1084,7 +1091,7 @@ static void *win_worker(void *arg) {
             keep_close(&kc);
             ctx->chunk_fails[wi] = ++fails;
             char em[128]; snprintf(em, sizeof(em), "Conexao %d sem request (0x%08x).", wi + 1, (unsigned)req);
-            win_release_failed(ctx, cidx, 0, wi, em);
+            if (win_release_failed(ctx, cidx, 0, wi, em)) break;
             usleep(400 * 1000);
             continue;
         }
@@ -1112,7 +1119,7 @@ static void *win_worker(void *arg) {
             }
             ctx->chunk_fails[wi] = ++fails;
             char em[160]; snprintf(em, sizeof(em), "Conexao %d falhou (HTTP %d, 0x%08x).", wi + 1, status, (unsigned)sr);
-            win_release_failed(ctx, cidx, 0, wi, em);
+            if (win_release_failed(ctx, cidx, 0, wi, em)) break;
             usleep(600 * 1000);
             continue;
         }
@@ -1139,7 +1146,7 @@ static void *win_worker(void *arg) {
             if (!g_running || ctx->stop_flag || check_item_stop(ctx->dl_id)) { win_release_failed(ctx, cidx, fill, wi, ""); break; }
             ctx->chunk_fails[wi] = ++fails;
             char em[160]; snprintf(em, sizeof(em), "Conexao %d interrompida (%zu/%zu bytes).", wi + 1, fill, need);
-            win_release_failed(ctx, cidx, fill, wi, em);
+            if (win_release_failed(ctx, cidx, fill, wi, em)) break;
             usleep(400 * 1000);
         }
     }
@@ -1354,6 +1361,13 @@ static void run_download(int id) {
     int target = req_conns > 0 ? req_conns : (is_usb_path(dir) ? def_usb : def_int);
     if (target < 1) target = 1;
     if (target > MAX_CONNS) target = MAX_CONNS;
+    /* Debrid CDNs (e.g. tb-cdn.cx) throttle/drop 64 concurrent streams with timeout 0x8041013d;
+     * 16 keep-alive streams easily saturate bandwidth with zero drops. */
+    const char *eff_url = final_url[0] ? final_url : url;
+    if (target > 16 && (strcasestr(eff_url, "tb-cdn.cx") || strcasestr(eff_url, "torbox.app"))) {
+        log_msg("dl", "#%d capping connections %d -> 16 for TorBox CDN stability", id, target);
+        target = 16;
+    }
 
     if (!ranges || total_size < MIN_MULTI_BYTES) {
         pthread_mutex_lock(&g_mutex);

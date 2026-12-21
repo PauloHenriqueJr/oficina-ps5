@@ -237,7 +237,7 @@ void url_decode(char *dst, const char *src, size_t dst_sz) {
                 continue;
             }
         }
-        dst[j++] = (src[i] == '+') ? ' ' : src[i];
+        dst[j++] = src[i];
     }
     dst[j] = '\0';
 }
