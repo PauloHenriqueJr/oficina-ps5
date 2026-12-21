@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <unistd.h>
 
 static void url_encode(char *dst, size_t dst_sz, const char *src) {
     static const char hex[] = "0123456789ABCDEF";
@@ -124,23 +125,85 @@ int debrid_unrestrict(const char *provider, const char *link,
         snprintf(body, 4608, "link=%s", enc);
         rc = http_post_form("https://api.torbox.app/v1/api/webdl/createwebdownload", g_debrid.torbox_key,
                             "application/x-www-form-urlencoded", body, resp, 32768, &status);
+        char c_err[256] = "";
+        if (json_get_string(resp, "detail", c_err, sizeof(c_err)) != 0 || !c_err[0]) {
+            json_get_string(resp, "error", c_err, sizeof(c_err));
+        }
+        log_msg("debrid", "torbox create status=%d rc=%d detail='%.120s'", status, rc, c_err);
         if (rc == 0 && status == 200) {
             int wid = json_get_int(resp, "webdownload_id", -1);
             if (wid < 0) wid = json_get_int(resp, "id", -1);
             if (wid >= 0) {
-                snprintf(body, 4608, "https://api.torbox.app/v1/api/webdl/requestdl?token=%s&web_id=%d&file_id=0",
+                /* 1) Try immediate requestdl without file_id (works for cached links) */
+                snprintf(body, 4608, "https://api.torbox.app/v1/api/webdl/requestdl?token=%s&web_id=%d",
                          g_debrid.torbox_key, wid);
                 if (http_get_text(body, NULL, resp, 32768, &status) == 0 && status == 200 &&
                     json_get_string(resp, "data", out_url, out_url_sz) == 0 && strncmp(out_url, "http", 4) == 0) {
-                    extract_filename_from_url(out_url, out_name, out_name_sz); rc = 0; goto done;
+                    extract_filename_from_url(out_url, out_name, out_name_sz);
+                    rc = 0; goto done;
                 }
+                char r_err[256] = "";
+                if (json_get_string(resp, "detail", r_err, sizeof(r_err)) != 0 || !r_err[0]) {
+                    json_get_string(resp, "error", r_err, sizeof(r_err));
+                }
+                log_msg("debrid", "torbox requestdl(imm) wid=%d status=%d detail='%.120s'", wid, status, r_err);
+
+                /* 2) Poll mylist briefly while TorBox prepares/caches the web download */
+                char state[64] = "";
+                bool ready = false;
+                for (int att = 0; att < 10; att++) {
+                    usleep(1500 * 1000);
+                    snprintf(body, 4608, "https://api.torbox.app/v1/api/webdl/mylist?id=%d", wid);
+                    int mstatus = 0;
+                    if (http_get_text(body, g_debrid.torbox_key, resp, 32768, &mstatus) != 0 || mstatus != 200) {
+                        log_msg("debrid", "torbox mylist wid=%d status=%d", wid, mstatus);
+                        continue;
+                    }
+                    state[0] = '\0';
+                    json_get_string(resp, "download_state", state, sizeof(state));
+                    bool fin = json_get_bool(resp, "download_finished", false);
+                    bool cached = json_get_bool(resp, "cached", false);
+                    if (fin || cached || strcasecmp(state, "cached") == 0 || strcasecmp(state, "completed") == 0) {
+                        json_get_string(resp, "name", out_name, out_name_sz);
+                        ready = true;
+                        break;
+                    }
+                    if (strcasestr(state, "fail") || strcasestr(state, "error") || strcasestr(state, "stalled")) {
+                        snprintf(out_err, out_err_sz, "O TorBox falhou ao preparar o arquivo (estado: %s). Use 'Baixar sem Debrid'.", state);
+                        rc = -1; goto done;
+                    }
+                }
+                if (ready) {
+                    snprintf(body, 4608, "https://api.torbox.app/v1/api/webdl/requestdl?token=%s&web_id=%d",
+                             g_debrid.torbox_key, wid);
+                    if (http_get_text(body, NULL, resp, 32768, &status) == 0 && status == 200 &&
+                        json_get_string(resp, "data", out_url, out_url_sz) == 0 && strncmp(out_url, "http", 4) == 0) {
+                        if (!out_name[0]) extract_filename_from_url(out_url, out_name, out_name_sz);
+                        rc = 0; goto done;
+                    }
+                    /* Fallback with file_id=0 */
+                    snprintf(body, 4608, "https://api.torbox.app/v1/api/webdl/requestdl?token=%s&web_id=%d&file_id=0",
+                             g_debrid.torbox_key, wid);
+                    if (http_get_text(body, NULL, resp, 32768, &status) == 0 && status == 200 &&
+                        json_get_string(resp, "data", out_url, out_url_sz) == 0 && strncmp(out_url, "http", 4) == 0) {
+                        if (!out_name[0]) extract_filename_from_url(out_url, out_name, out_name_sz);
+                        rc = 0; goto done;
+                    }
+                    char r2_err[256] = "";
+                    if (json_get_string(resp, "detail", r2_err, sizeof(r2_err)) != 0 || !r2_err[0]) {
+                        json_get_string(resp, "error", r2_err, sizeof(r2_err));
+                    }
+                    log_msg("debrid", "torbox requestdl(final) wid=%d status=%d detail='%.120s'", wid, status, r2_err);
+                    format_debrid_error("TorBox", r2_err, status, out_err, out_err_sz);
+                    rc = -1; goto done;
+                }
+                snprintf(out_err, out_err_sz,
+                         "O TorBox ainda esta baixando este arquivo na nuvem (estado: %s). Aguarde finalizar no TorBox e tente novamente, ou use 'Baixar sem Debrid'.",
+                         state[0] ? state : "preparando");
+                rc = -1; goto done;
             }
         }
-        char raw_err[256] = "";
-        if (json_get_string(resp, "detail", raw_err, sizeof(raw_err)) != 0 || !raw_err[0]) {
-            json_get_string(resp, "error", raw_err, sizeof(raw_err));
-        }
-        format_debrid_error("TorBox", raw_err, status, out_err, out_err_sz); rc = -1;
+        format_debrid_error("TorBox", c_err, status, out_err, out_err_sz); rc = -1;
     } else {
         snprintf(out_err, out_err_sz, "Provedor desconhecido.");
     }
