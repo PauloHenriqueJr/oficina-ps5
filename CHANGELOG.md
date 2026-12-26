@@ -8,6 +8,14 @@ Política de versões:
 
 ---
 
+## [1.0.2] — Stable (2026-12-26)
+
+### Suporte a firmwares PS5 14.x.x (até 14.42)
+- Recompilado com o **`ps5-payload-dev/sdk`** atualizado (`dfcd88c`, acima da `v0.50`), adicionando offsets de kernel para **`14.23`**, **`14.40`** e **`14.42`** (mantendo suporte completo a **`14.00 / 14.10 / 14.20 / 14.22`**, **`13.60`** e versões anteriores).
+- Inclui correções de segurança e estabilidade do runtime (`crt/kernel_procio.c` — proteção contra overflow em `kernel_proc_copyin/out` — e `crt/rtld.c` — limpeza correta ao descarregar bibliotecas).
+
+---
+
 ## [1.0.1] — Stable (2026-12-21)
 
 ### Notificações de saves mais claras (nos 8 idiomas)
